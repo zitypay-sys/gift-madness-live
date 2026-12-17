@@ -115,7 +115,7 @@ export class Engine extends EventEmitter {
     if (patch.music != null) c.music = !!patch.music;
     if (patch.muted != null) c.muted = !!patch.muted;
     if (['ar', 'en'].includes(patch.lang)) c.lang = patch.lang;
-    if (patch.tiktokUsername != null) { c.tiktokUsername = String(patch.tiktokUsername).replace(/^@/, '').slice(0, 60); this.tiktok.username = c.tiktokUsername; }
+    if (patch.tiktokUsername != null) { c.tiktokUsername = String(patch.tiktokUsername).replace(/^@/, '').slice(0, 60); if (this.tiktok) this.tiktok.username = c.tiktokUsername; }
     if (Array.isArray(patch.giftRules)) {
       c.giftRules = patch.giftRules.slice(0, 100).map((r, i) => ({
         id: String(r.id || `rule-${i}`),
