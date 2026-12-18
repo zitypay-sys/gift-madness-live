@@ -21,6 +21,7 @@ jobs:
       - name: تشغيل اللعبة والبث
         env:
           RTMP_URL: ${{ secrets.RESTREAM_RTMP_URL }}
+          SIGN_API_KEY: ${{ secrets.SIGN_API_KEY }}
           TIKTOK_USERNAME: fareselkersh
           STREAM_W: '720'
           STREAM_H: '1280'
