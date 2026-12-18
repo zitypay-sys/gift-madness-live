@@ -47,7 +47,7 @@ const audioArgs = whipUrl && !testSeconds
   ? ['-c:a', 'libopus', '-b:a', '96k', '-ar', '48000']
   : ['-c:a', 'aac', '-b:a', '128k', '-ar', '44100'];
 
-const musicFile = path.join(root, 'public/disco-music.mp3');
+const musicFile = path.join(root, 'public/disco-song.mp3');
 const audioInput = fs.existsSync(musicFile)
   ? ['-stream_loop', '-1', '-i', musicFile]
   : ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
