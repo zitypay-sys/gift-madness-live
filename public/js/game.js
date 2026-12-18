@@ -18,12 +18,13 @@ let langLocked = !!localStorage.getItem('gift-disco-lang');
 const I18N = {
   ar: {
     round: 'الجولة', waiting: 'بانتظار البدء', paused: '⏸️ إيقاف مؤقت',
-    topSupporter: '👑 أعلى داعم', top5: '🏆 الأفضل', vote: '🗳️ صوّتوا!',
+    topSupporter: '👑 أعلى داعم', top5: '🏆 أفضل 5', vote: '🗳️ صوّتوا!',
     demo: 'وضع Demo', connecting: 'يتصل بـ TikTok…', connected: 'TikTok مباشر 🔴',
     disconnected: 'TikTok غير متصل ⚠️', points: 'نقطة',
     goal: '🎯 الهدف: اجمع النقاط واصعد حتى تصبح SUPERSTAR وتمسك المايك على المسرح 🎤',
     earn: '🎁 الهدية = نقاط كبيرة • اكتب «ارقص» في التعليقات • اللايك والتصويت = نقاط مجانية ❤️',
-    note: '⭐ أفضل 20 فقط يظهرون في الصالة بشخصياتهم وأسمائهم — هل ستكون منهم؟',
+    note: n => `⭐ أفضل ${n} فقط يظهرون بشخصياتهم وأسمائهم — هل ستكون منهم؟`,
+    emptyTitle: '🌟 كن أول نجم في الصالة!', emptySub: 'اكتب «ارقص» أو ابعت هدية واسمك يظهر هنا', waiting: 'بانتظار أول متفاعل…',
     welcome: u => `🎉 أهلًا ${u} في الصالة!`, levelup: (u, l) => `⬆️ ${u} وصل إلى ${l}!`,
     mic: u => `🎤 ${u} هو الـ SUPERSTAR ويمسك المايك!`, stage: u => `🌟 ${u} صعد إلى المسرح!`,
     battleStart: '⚔️ بدأت معركة الرقص! ادعموا بطلكم بالهدايا 🎁',
@@ -38,7 +39,8 @@ const I18N = {
     disconnected: 'TikTok offline ⚠️', points: 'pts',
     goal: '🎯 Goal: earn points, climb up, become the SUPERSTAR and grab the mic on stage 🎤',
     earn: '🎁 Gifts = big points • Type "dance" in chat • Likes & votes = free points ❤️',
-    note: '⭐ Only the Top 20 appear in the club with their avatars & names — will you be one?',
+    note: n => `⭐ Only the Top ${n} appear with their avatars & names — will you be one?`,
+    emptyTitle: '🌟 Be the first star!', emptySub: 'Type "dance" or send a gift and your name appears here', waiting: 'Waiting for the first fan…',
     welcome: u => `🎉 Welcome ${u} to the club!`, levelup: (u, l) => `⬆️ ${u} reached ${l}!`,
     mic: u => `🎤 ${u} is the SUPERSTAR on the mic!`, stage: u => `🌟 ${u} is on stage!`,
     battleStart: '⚔️ Dance battle started! Support your star with gifts 🎁',
@@ -870,7 +872,7 @@ function makeNameSprite() {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: tex, transparent: true, depthTest: false, depthWrite: false,
   }));
-  sprite.scale.set(1.75, 0.42, 1);
+  sprite.scale.set(2.15, 0.52, 1);
   sprite.renderOrder = 20;
   return { sprite, canvas, tex, key: '' };
 }
@@ -886,9 +888,9 @@ function drawNameSprite(ns, rank, name, level) {
   c.beginPath();
   if (c.roundRect) c.roundRect(6, 18, W - 12, H - 36, r);
   else c.rect(6, 18, W - 12, H - 36);
-  c.fillStyle = 'rgba(10,3,28,0.74)';
+  c.fillStyle = 'rgba(8,2,24,0.92)';
   c.fill();
-  c.lineWidth = 5;
+  c.lineWidth = 8;
   c.strokeStyle = LEVEL_COLORS[clamp(level - 1, 0, 5)];
   c.stroke();
   // شارة الترتيب
@@ -899,7 +901,7 @@ function drawNameSprite(ns, rank, name, level) {
   c.fillText(rank >= 1 && rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : String(rank || '•'), 72, H / 2 + 3);
   // الاسم
   c.fillStyle = '#ffffff'; c.textAlign = 'left';
-  c.font = '900 56px "Segoe UI", Tahoma, Arial';
+  c.font = '900 68px "Segoe UI", Tahoma, Arial';
   c.shadowColor = 'rgba(0,0,0,0.8)'; c.shadowBlur = 6;
   let label = String(name || '');
   while (label.length > 3 && c.measureText(label).width > W - 175) label = label.slice(0, -1);
@@ -908,40 +910,22 @@ function drawNameSprite(ns, rank, name, level) {
   ns.tex.needsUpdate = true;
 }
 
-// ---------- أماكن الوقوف ----------
-// جمهور: 10 يسار + 10 يمين، كل جهة صفان مائلان (5×2)
-function crowdPos(slot) {
-  const side = slot < 10 ? -1 : 1;
-  const idx = slot % 10;
-  const col = idx % 2;              // 0 داخلي، 1 خارجي
-  const row = Math.floor(idx / 2);  // 0 أمامي .. 4 خلفي
-  return {
-    x: side * (3.95 + col * 1.5),
-    y: 0,
-    z: 3.9 - row * 1.85 + col * 0.85,
-    face: -side * 0.32,             // يميلون نحو المنتصف
-  };
-}
-// منطقة رقص مركزية (DANCER/VIP) — شبكة متعرجة أمام المسرح
-const DANCE_SPOTS = [];
-for (let i = 0; i < 20; i++) {
-  const col = i % 5, row = Math.floor(i / 5);
-  DANCE_SPOTS.push({ x: (col - 2) * 1.55 + (row % 2 ? 0.4 : -0.4), y: 0, z: 2.6 - row * 1.7, face: 0 });
-}
-// أمامي (front) — قوس قريب من المسرح
-const FRONT_SPOTS = [];
-for (let i = 0; i < 20; i++) {
-  const t = (i % 7) / 6 - 0.5, row = Math.floor(i / 7);
-  FRONT_SPOTS.push({ x: t * 6.4, y: 0, z: -3.1 - row * 0.9 + Math.abs(t) * 0.7, face: 0 });
-}
+// ---------- أماكن الوقوف: 5 فقط موزعين على كامل الحلبة ----------
+// الترتيب 1 في المنتصف الأمامي، 2/3 جانبيه، 4/5 في الطرفين أبعد قليلًا
+const SLOT_SPOTS = [
+  { x: 0,    z: 2.2, face: 0 },
+  { x: -2.05, z: 3.1, face: 0.18 },
+  { x: 2.05,  z: 3.1, face: -0.18 },
+  { x: -3.05, z: 4.6, face: 0.3 },
+  { x: 3.05,  z: 4.6, face: -0.3 },
+];
 function spotFor(player) {
-  const slot = clamp(player.slot ?? 0, 0, 19);
-  switch (player.location) {
-    case 'stage': return { x: 0, y: STAGE_Y, z: STAGE_Z + 0.1, face: 0 };
-    case 'front': return FRONT_SPOTS[slot];
-    case 'dancefloor': return DANCE_SPOTS[slot];
-    case 'crowd': default: return crowdPos(slot);
-  }
+  if (player.location === 'stage') return { x: 0, y: STAGE_Y, z: STAGE_Z + 0.1, face: 0 };
+  const slot = clamp(player.slot ?? (player.rank ? player.rank - 1 : 0), 0, SLOT_SPOTS.length - 1);
+  const base = SLOT_SPOTS[slot];
+  // المستوى الأعلى يتقدم نحو المسرح قليلًا دون كسر التوزيع
+  const advance = player.location === 'front' ? -1.1 : player.location === 'dancefloor' ? -0.45 : 0;
+  return { x: base.x, y: 0, z: base.z + advance, face: base.face };
 }
 
 // ---------- كيانات اللاعبين ----------
@@ -1203,7 +1187,7 @@ function animateEntity(e, t, dt) {
   pos.y = baseY + e.jumpY;
 
   // الحجم حسب size والمستوى مع نبضة دخول
-  const sizeScale = clamp(p.size ?? 1, 0.6, 1.75) * (1 + (level - 1) * 0.04);
+  const sizeScale = clamp(p.size ?? 1, 0.6, 2.1) * (1 + (level - 1) * 0.04);
   const spawnPop = e.spawnT < 1 ? 0.55 + 0.45 * e.spawnT : 1;
   e.scaleCur = lerp(e.scaleCur, sizeScale * spawnPop, 1 - Math.exp(-5 * dt));
   a.root.scale.setScalar(Math.max(0.01, e.scaleCur));
@@ -1220,8 +1204,8 @@ function animateEntity(e, t, dt) {
   a.root.rotation.y = e.face + e.spinAngle;
 
   // سبرايت الاسم فوق الرأس (تعويض مقياس الجذر)
-  e.ns.sprite.position.y = a.height + 0.52;
-  e.ns.sprite.scale.set(1.75 / e.scaleCur, 0.42 / e.scaleCur, 1);
+  e.ns.sprite.position.y = a.height + 0.62;
+  e.ns.sprite.scale.set(2.15 / e.scaleCur, 0.52 / e.scaleCur, 1);
 
   // خروج تدريجي
   if (e.exiting) {
@@ -1270,7 +1254,8 @@ function floatCombo(text) {
 }
 
 // لوحة التعليمات + عتبات المستويات من state.config.thresholds
-let lastThresholds = [0, 50, 200, 600, 1500, 4000]; // افتراضي قبل وصول الحالة، ثم من config.thresholds
+let lastThresholds = [0, 50, 200, 600, 1500, 4000];
+let lastTopN = 5; // افتراضي قبل وصول الحالة، ثم من config.thresholds
 function normalizeThresholds(th) {
   if (!Array.isArray(th) || !th.length) return lastThresholds;
   const nums = th.map(v => Number(v) || 0);
@@ -1281,7 +1266,7 @@ function normalizeThresholds(th) {
 function renderInstructions() {
   $('inst-goal').textContent = T().goal;
   $('inst-earn').textContent = T().earn;
-  $('inst-note').textContent = T().note;
+  $('inst-note').textContent = typeof T().note === 'function' ? T().note(lastTopN) : T().note;
   $('inst-levels').innerHTML = LEVEL_NAMES.map((name, i) =>
     `<div class="lvl-chip" style="--c:${LEVEL_COLORS[i]}">` +
     `<span class="ln">${name}</span><span class="lt">${fmtNum(lastThresholds[i])}</span></div>`).join('');
@@ -1429,6 +1414,7 @@ function applyState(state, forceHud = false) {
     $('top5-title').textContent = T().top5;
     renderInstructions();
   }
+  if (cfg.topN && cfg.topN !== lastTopN) { lastTopN = cfg.topN; renderInstructions(); }
   const th = normalizeThresholds(cfg.thresholds);
   if (th.join(',') !== lastThresholds.join(',') || forceHud) {
     lastThresholds = th;
@@ -1449,29 +1435,32 @@ function applyState(state, forceHud = false) {
   $('phase').textContent = state.paused ? T().paused
     : (T().phases[state.phase] || (state.running ? T().phases.play : T().waiting));
 
-  // أعلى داعم
-  const sup = state.topSupporter;
-  const supEl = $('topsupporter');
-  if (sup && displayNameOf(sup)) {
-    const score = sup.score ?? sup.points ?? sup.coins;
-    supEl.textContent = `${T().topSupporter}: ${displayNameOf(sup)}${score != null ? ` (${fmtNum(score)})` : ''}`;
-    supEl.classList.add('show');
-  } else supEl.classList.remove('show');
+  // «أعلى داعم» مكرر مع لوحة الأفضل — مخفي لتوفير مساحة للصالة
+  $('topsupporter').classList.remove('show');
+  // حالة فارغة: لا أسماء وهمية، دعوة لأول نجم
+  const isEmpty = !(state.players || []).length;
+  const emptyEl = $('empty-state');
+  if (emptyEl) {
+    emptyEl.classList.toggle('show', isEmpty);
+    $('empty-title').textContent = T().emptyTitle;
+    $('empty-sub').textContent = T().emptySub;
+  }
 
   // أفضل 5
   const top5 = [...(state.players || [])]
-    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).slice(0, 5);
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).slice(0, lastTopN);
   const top5Sig = top5.map(p => `${p.rank}:${displayNameOf(p)}:${p.score}:${p.level}`).join('|') + lang;
   if (top5Sig !== lastTop5Sig || forceHud) {
     lastTop5Sig = top5Sig;
-    $('top5').classList.toggle('show', top5.length > 0);
-    $('top5-list').innerHTML = top5.map(p =>
-      `<li><span class="nm">${['🥇', '🥈', '🥉'][p.rank - 1] || `#${p.rank}`} ${esc(displayNameOf(p))}</span>` +
-      `<span class="sc">${fmtNum(p.score || 0)}</span></li>`).join('');
+    $('top5').classList.add('show');
+    $('top5-list').innerHTML = top5.length ? top5.map(p =>
+      `<li><span class="nm">${['🥇', '🥈', '🥉'][p.rank - 1] || `#${p.rank}`} ${p.demo ? '🧪 ' : ''}${esc(displayNameOf(p))}</span>` +
+      `<span class="sc">${fmtNum(p.score || 0)}</span></li>`).join('')
+      : `<li class="waiting">${esc(T().waiting)}</li>`;
   }
 
   // آخر الهدايا
-  const gifts = (state.recentGifts || []).slice(0, 3);
+  const gifts = (state.recentGifts || []).slice(0, 2);
   const giftsSig = gifts.map(g => `${g.user}:${g.giftName}:${g.count}:${g.points}`).join('|');
   if (giftsSig !== lastGiftsSig || forceHud) {
     lastGiftsSig = giftsSig;
@@ -1551,11 +1540,11 @@ function applyState(state, forceHud = false) {
 
 // ---------- الكاميرات ----------
 const CAMS = {
-  club:       { pos: new THREE.Vector3(0, 9.5, 26),    look: new THREE.Vector3(0, 2.0, -2.5) },
-  dancefloor: { pos: new THREE.Vector3(0, 5.6, 16.5),  look: new THREE.Vector3(0, 1.4, -1.5) },
+  club:       { pos: new THREE.Vector3(0, 7.2, 18.5),  look: new THREE.Vector3(0, 1.9, -1.2) },
+  dancefloor: { pos: new THREE.Vector3(0, 4.9, 14),    look: new THREE.Vector3(0, 1.5, -0.5) },
   star:       { pos: new THREE.Vector3(3.6, 4.4, 3.2), look: new THREE.Vector3(0, 2.6, STAGE_Z) },
   dj:         { pos: new THREE.Vector3(-0.4, 3.8, -0.6), look: new THREE.Vector3(-3.55, STAGE_Y + 1.7, STAGE_Z - 0.8) },
-  crowd:      { pos: new THREE.Vector3(7.5, 4.6, 13), look: new THREE.Vector3(-2.2, 1.3, 0.2) },
+  crowd:      { pos: new THREE.Vector3(0, 5.4, 15.5),  look: new THREE.Vector3(0, 1.6, 0.5) },
 };
 let camMode = 'club';
 function updateCamera(t, dt) {

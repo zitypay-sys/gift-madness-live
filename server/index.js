@@ -45,17 +45,10 @@ engine.on('event', appendLog);
 const tiktok = new TikTokBridge(engine, { onSnapshot: saveSnapshot });
 
 // ---------- Demo (كل أحداثه موسومة demo:true) ----------
-const SEED20 = [
-  ['sara_disco', 'سارة', 220, 'Crown'], ['ahmed_beats', 'أحمد', 160, 'Galaxy'],
-  ['noura_star', 'نورة', 120, 'Galaxy'], ['khaled_k', 'خالد', 90, 'Gift'],
-  ['layan_l', 'ليان', 70, 'Gift'], ['omar_o', 'عمر', 55, 'Gift'],
-  ['reem_r', 'ريم', 40, 'Gift'], ['fahad_f', 'فهد', 32, 'Gift'],
-  ['mona_m', 'منى', 25, 'Gift'], ['youssef_y', 'يوسف', 20, 'Gift'],
-  ['hind_h', 'هند', 15, 'Gift'], ['tarek_t', 'طارق', 12, 'Gift'],
-  ['dina_d', 'دينا', 10, 'Gift'], ['sami_s', 'سامي', 8, 'Rose'],
-  ['rana_r', 'رنا', 6, 'Rose'], ['karim_k', 'كريم', 5, 'Rose'],
-  ['mariam_m', 'مريم', 4, 'Rose'], ['ziad_z', 'زياد', 3, 'Rose'],
-  ['lama_l', 'لمى', 2, 'Rose'], ['hassan_h', 'حسن', 1, 'Rose'],
+const SEED5 = [
+  ['sara_disco', 'سارة', 90, 'Galaxy'], ['ahmed_beats', 'أحمد', 45, 'Gift'],
+  ['noura_star', 'نورة', 18, 'Gift'], ['khaled_k', 'خالد', 8, 'Rose'],
+  ['layan_l', 'ليان', 2, 'Rose'],
 ];
 
 let demoSeq = 0;
@@ -66,8 +59,9 @@ function runDemo(body) {
     engine.ingestGift({ id: uid(), user, displayName, giftName, coins, repeatCount: 1, demo: true, ...extra }, at);
 
   switch (body.scenario) {
-    case 'seed20':
-      return SEED20.map(([user, name, coins, giftName], i) => gift(user, name, giftName, coins, {}, now + i));
+    case 'seed5':
+    case 'seed20': // اسم متوافق قديم — يزرع 5 فقط
+      return SEED5.map(([user, name, coins, giftName], i) => gift(user, name, giftName, coins, {}, now + i));
     case 'rose':
       return gift('sara_disco', 'سارة', 'Rose', 1, { giftId: '5655' });
     case 'big_gift':
@@ -111,7 +105,7 @@ function runDemo(body) {
     }
     case 'rank_change': {
       const players = engine.state(now).players;
-      const target = players[Math.min(14, players.length - 1)];
+      const target = players[players.length - 1];
       if (!target) return gift('reem_r', 'ريم', 'Galaxy', 150);
       return gift(target.username, target.displayName, 'Galaxy', 150);
     }
@@ -134,7 +128,7 @@ function runDemo(body) {
       return b ? { ok: true, a: b.a, b: b.b } : { ok: false, error: 'تعذر بدء المعركة' };
     }
     case 'likes':
-      return SEED20.slice(0, 5).map(([user, displayName], i) =>
+      return SEED5.map(([user, displayName], i) =>
         engine.ingestLike({ id: uid(), user, displayName, count: 20, demo: true }, now + i));
     case 'mixed': {
       const out = [];
@@ -328,7 +322,6 @@ setInterval(() => { engine.tick(Date.now()); }, 250);
 setInterval(broadcastState, 500);
 setInterval(saveSnapshot, 30000);
 
-runDemo({ scenario: "seed20" });
 server.listen(PORT, HOST, () => {
   console.log(`🪩 GIFT DISCO LIVE يعمل الآن`);
   console.log(`   شاشة البث (OBS):  http://localhost:${PORT}/live?obs=1`);

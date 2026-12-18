@@ -92,7 +92,7 @@ function render(s) {
     <td><button data-stage="${esc(p.username)}" title="إرسال للمسرح">🎤</button>
         <button data-dance="${esc(p.username)}" title="رقص">💃</button>
         <button data-remove="${esc(p.username)}" title="حذف">🗑️</button></td></tr>`).join('')
-    || '<tr><td colspan="7" class="mut">لا لاعبين بعد — جرّب Demo: 20 مشاهد وهمي</td></tr>';
+    || '<tr><td colspan="7" class="mut">لا لاعبين بعد — جرّب Demo: 5 مشاهدين وهميين</td></tr>';
   document.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => control('stage', { username: b.dataset.stage }, '🎤 إلى المسرح: ' + b.dataset.stage));
   document.querySelectorAll('[data-dance]').forEach(b => b.onclick = () => control('effect', { effect: 'dance', username: b.dataset.dance }, '💃 ' + b.dataset.dance));
   document.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => control('remove_player', { username: b.dataset.remove }, '🗑️ حُذف ' + b.dataset.remove));

@@ -23,12 +23,12 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 
 /* ---------- الأعلى ---------- */
 #topbar {
-  position: absolute; top: 1.6%; left: 0; right: 0;
+  position: absolute; top: 0.8%; left: 0; right: 0;
   display: flex; flex-direction: column; align-items: center; gap: .4em; padding: 0 3%;
 }
 #logo-row { display: flex; align-items: center; gap: .6em; direction: ltr; }
 #logo {
-  font-size: clamp(24px, 6.4vmin, 58px); font-weight: 900; letter-spacing: .5px; white-space: nowrap;
+  font-size: clamp(20px, 5vmin, 44px); font-weight: 900; letter-spacing: .5px; white-space: nowrap;
   background: linear-gradient(180deg, #fff59d, #ffd54f 35%, #ff4081 75%, #d500f9);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 3px 0 rgba(74, 0, 90, .9)) drop-shadow(0 6px 16px rgba(0, 0, 0, .55));
@@ -42,10 +42,10 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 }
 #lang-toggle:active { transform: scale(.94); }
 #tagline {
-  font-size: clamp(12px, 2.9vmin, 26px); font-weight: 800; color: #b9f6ff; direction: ltr;
+  font-size: clamp(10px, 2.2vmin, 19px); font-weight: 800; color: #b9f6ff; direction: ltr;
   text-shadow: 0 2px 10px rgba(0, 0, 0, .75); margin-top: -.3em;
 }
-#roundpill { display: flex; gap: .85em; align-items: center; font-size: clamp(14px, 3.2vmin, 30px); font-weight: 800; }
+#roundpill { display: flex; gap: .7em; align-items: center; font-size: clamp(12px, 2.6vmin, 23px); font-weight: 800; }
 #timer { color: #ffe082; font-variant-numeric: tabular-nums; direction: ltr; }
 #phase { color: #80deea; }
 #topsupporter {
@@ -67,20 +67,20 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 #battle-timer { color: #b9f6ff; font-variant-numeric: tabular-nums; }
 
 /* ---------- أفضل 5 + التصويت ---------- */
-#top5 { position: absolute; top: 24%; inset-inline-start: 2.5%; width: min(38%, 340px); display: none; }
+#top5 { position: absolute; top: 15%; inset-inline-start: 3%; width: min(30%, 270px); display: none; padding: .4em .6em; }
 #top5.show { display: block; }
-#top5 h3 { font-size: clamp(13px, 2.9vmin, 26px); font-weight: 900; color: #ffe082; margin-bottom: .3em; }
+#top5 h3 { font-size: clamp(12px, 2.5vmin, 22px); font-weight: 900; color: #ffe082; margin-bottom: .3em; }
 #top5-list { list-style: none; display: flex; flex-direction: column; gap: .22em; }
 #top5-list li {
   display: flex; justify-content: space-between; gap: .5em;
-  font-size: clamp(12px, 2.7vmin, 24px); font-weight: 800;
+  font-size: clamp(11px, 2.4vmin, 21px); font-weight: 800;
   white-space: nowrap; overflow: hidden;
 }
 #top5-list .nm { overflow: hidden; text-overflow: ellipsis; }
 #top5-list .sc { color: #69f0ff; font-variant-numeric: tabular-nums; }
 #top5-list li:first-child .nm { color: #ffd54f; }
 
-#vote { position: absolute; top: 24%; inset-inline-end: 2.5%; width: min(46%, 430px); display: none; }
+#vote { position: absolute; top: 15%; inset-inline-end: 2.5%; width: min(46%, 430px); display: none; }
 #vote.show { display: block; }
 #vote h3 { font-size: clamp(14px, 3.1vmin, 28px); font-weight: 900; text-align: center; margin-bottom: .4em; }
 #vote-timer { color: #ffe082; }
@@ -99,15 +99,15 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 
 /* ---------- إشعارات / بانر / كومبو ---------- */
 #toasts {
-  position: absolute; top: 15.5%; left: 0; right: 0;
+  position: absolute; top: 13.5%; left: 0; right: 0;
   display: flex; flex-direction: column; align-items: center; gap: .4em; padding: 0 3%;
 }
 .toast {
-  font-size: clamp(15px, 3.7vmin, 34px); font-weight: 900; color: #fff; text-align: center;
+  font-size: clamp(13px, 3vmin, 27px); font-weight: 900; color: #fff; text-align: center;
   background: linear-gradient(135deg, rgba(173, 20, 87, .88), rgba(106, 27, 154, .88));
   border: 2px solid rgba(255, 255, 255, .55); border-radius: 999px; padding: .26em 1em;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45); animation: pop .35s cubic-bezier(.2, 1.6, .4, 1);
-  max-width: 96%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 68%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .toast.gold { background: linear-gradient(135deg, rgba(255, 160, 0, .94), rgba(255, 213, 79, .94)); color: #4e2600; }
 .toast.out { opacity: 0; transform: translateY(-14px) scale(.92); transition: all .4s; }
@@ -131,11 +131,11 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 
 /* ---------- آخر الهدايا ---------- */
 #gifts {
-  position: absolute; bottom: 24.5%; left: 0; right: 0; padding: 0 3%;
+  position: absolute; bottom: 31%; left: 6%; right: 6%; padding: 0;
   display: flex; justify-content: center; gap: .45em; flex-wrap: nowrap; overflow: hidden;
 }
 .gift-chip {
-  font-size: clamp(12px, 2.8vmin, 25px); font-weight: 800; white-space: nowrap;
+  font-size: clamp(11px, 2.5vmin, 22px); max-width: 48%; overflow: hidden; text-overflow: ellipsis; font-weight: 800; white-space: nowrap;
   background: rgba(24, 4, 48, .62); border: 2px solid rgba(255, 213, 79, .55);
   border-radius: 999px; padding: .22em .85em; box-shadow: 0 4px 16px rgba(0, 0, 0, .4);
 }
@@ -143,7 +143,7 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 
 /* ---------- حالة الاتصال / FPS ---------- */
 #conn {
-  position: absolute; bottom: 24.5%; inset-inline-end: 2.5%;
+  position: absolute; bottom: 34.8%; inset-inline-end: 2.5%;
   display: flex; align-items: center; gap: .45em;
   font-size: clamp(11px, 2.3vmin, 20px); font-weight: 700;
 }
@@ -152,39 +152,52 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 #conndot.connecting { background: #ffea00; box-shadow: 0 0 14px #ffea00; }
 #conndot.error { background: #ff1744; box-shadow: 0 0 14px #ff1744; }
 #fps {
-  position: absolute; bottom: 24.5%; inset-inline-start: 2.5%;
+  position: absolute; bottom: 31%; inset-inline-start: 2.5%;
   font-size: clamp(10px, 2vmin, 17px); font-weight: 700; color: rgba(255, 255, 255, .75);
   text-shadow: 0 1px 6px rgba(0, 0, 0, .8); direction: ltr;
 }
 
-/* ---------- لوحة التعليمات الثابتة ---------- */
+/* ---------- لوحة التعليمات الثابتة (مختصرة، فوق منطقة تعليقات TikTok) ---------- */
 #instructions {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  padding: .55em 3% .7em; text-align: center;
-  background: linear-gradient(180deg, rgba(18, 2, 36, .45), rgba(18, 2, 36, .92) 30%);
-  border-top: 3px solid rgba(213, 0, 249, .65);
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, .45);
+  position: absolute; left: 3%; right: 3%; bottom: 13%;
+  padding: .45em 3% .5em; text-align: center; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(18, 2, 36, .55), rgba(18, 2, 36, .9));
+  border: 2px solid rgba(213, 0, 249, .55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
 }
 #inst-goal {
-  font-size: clamp(15px, 3.7vmin, 34px); font-weight: 900; color: #ffe082;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, .8); line-height: 1.3;
+  font-size: clamp(13px, 3vmin, 27px); font-weight: 900; color: #ffe082;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .8); line-height: 1.25;
 }
 #inst-earn {
-  font-size: clamp(12.5px, 3.1vmin, 28px); font-weight: 800; color: #fff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, .8); line-height: 1.35; margin-top: .12em;
+  font-size: clamp(11px, 2.6vmin, 23px); font-weight: 800; color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .8); line-height: 1.3; margin-top: .1em;
 }
 #inst-levels {
-  display: flex; justify-content: center; gap: .38em; flex-wrap: wrap; margin-top: .45em; direction: ltr;
+  display: flex; justify-content: center; gap: .3em; flex-wrap: nowrap; margin-top: .35em; direction: ltr;
 }
 .lvl-chip {
-  display: flex; flex-direction: column; align-items: center; line-height: 1.15;
-  border-radius: 12px; padding: .28em .55em; min-width: 4.6em;
+  display: flex; flex-direction: column; align-items: center; line-height: 1.12; flex: 1;
+  border-radius: 10px; padding: .2em .15em; min-width: 0;
   background: rgba(255, 255, 255, .09); border: 2px solid var(--c, #888);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--c, #888) 45%, transparent);
 }
-.lvl-chip .ln { font-size: clamp(10px, 2.4vmin, 21px); font-weight: 900; color: var(--c, #fff); letter-spacing: .3px; }
-.lvl-chip .lt { font-size: clamp(10px, 2.3vmin, 20px); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.lvl-chip .ln { font-size: clamp(8px, 1.9vmin, 17px); font-weight: 900; color: var(--c, #fff); letter-spacing: .2px; }
+.lvl-chip .lt { font-size: clamp(8px, 1.9vmin, 17px); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
 #inst-note {
-  font-size: clamp(11px, 2.6vmin, 23px); font-weight: 700; color: #b9f6ff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, .8); margin-top: .4em;
+  font-size: clamp(10px, 2.3vmin, 20px); font-weight: 700; color: #b9f6ff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .8); margin-top: .3em;
 }
+
+/* ---------- حالة الصالة الفارغة ---------- */
+#empty-state {
+  position: absolute; top: 38%; left: 7%; right: 7%; text-align: center;
+  display: none; padding: 1em 4%; border-radius: 24px;
+  background: rgba(18, 2, 36, .62); border: 3px solid rgba(255, 213, 79, .7);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .5); backdrop-filter: blur(3px);
+  animation: emptyPulse 2.2s ease-in-out infinite;
+}
+#empty-state.show { display: block; }
+#empty-title { font-size: clamp(20px, 5vmin, 44px); font-weight: 900; color: #ffe082; text-shadow: 0 3px 14px rgba(0,0,0,.8); }
+#empty-sub { font-size: clamp(14px, 3.4vmin, 30px); font-weight: 800; color: #fff; margin-top: .3em; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+@keyframes emptyPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+#top5-list li.waiting { color: #b9f6ff; font-weight: 700; }

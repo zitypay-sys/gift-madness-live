@@ -1,5 +1,5 @@
 // GIFT DISCO LIVE — محرك الديسكو التفاعلي (مستقل عن TikTok وعن الواجهة)
-// السيرفر مصدر الحقيقة: النقاط، المستويات، Top20، التصويت، المعركة، نجم المسرح، الكاميرا.
+// السيرفر مصدر الحقيقة: النقاط، المستويات، Top5 (topN)، التصويت، المعركة، نجم المسرح، الكاميرا.
 // كل الدوال تقبل now (ms) حتى تُختبر بزمن وهمي عبر tick(now).
 import { EventEmitter } from 'node:events';
 
@@ -10,7 +10,7 @@ export const ACTION_KINDS = [
 ];
 
 export const LEVEL_NAMES = ['GUEST', 'ACTIVE', 'DANCER', 'VIP', 'STAR', 'SUPERSTAR'];
-const LEVEL_SIZES = [0.85, 0.95, 1.05, 1.15, 1.3, 1.45];
+const LEVEL_SIZES = [1.18, 1.28, 1.38, 1.5, 1.65, 1.82];
 export const CAMERA_MODES = ['club', 'dancefloor', 'star', 'dj', 'crowd'];
 const CAMERA_CYCLE = ['club', 'dancefloor', 'dj', 'crowd'];
 
@@ -28,6 +28,7 @@ export const DEFAULT_CONFIG = {
     { id: 'r-whale', giftId: '', name: '', minCoins: 500, points: null, effect: 'spotlight' },
     { id: 'r-big', giftId: '', name: '', minCoins: 100, points: null, effect: 'celebrate' },
   ],
+  topN: 5,
   roundDuration: 300,
   battleDuration: 45,
   graceSeconds: 120,
@@ -130,8 +131,8 @@ export class Engine extends EventEmitter {
     this.resultUntil = 0;
 
     this.players = new Map();      // كل المتفاعلين محفوظون
-    this.displayed = new Set();    // المعروضون حاليًا (Top20 + من في فترة grace/نجم)
-    this.pendingExit = new Map();  // username -> منذ متى خرج من Top20
+    this.displayed = new Set();    // المعروضون حاليًا (Top topN + من في فترة grace/نجم)
+    this.pendingExit = new Map();  // username -> منذ متى خرج من Top topN
     this.lastSlot = new Map();
     this.recentGifts = [];
     this.recentEvents = [];
@@ -182,6 +183,10 @@ export class Engine extends EventEmitter {
         points: r.points == null ? null : Math.max(0, +r.points || 0),
         effect: ACTION_KINDS.includes(r.effect) ? r.effect : 'celebrate',
       }));
+    }
+    if (patch.topN != null) {
+      const next = clamp(Math.round(+patch.topN) || 5, 1, 20);
+      if (next !== c.topN) { c.topN = next; if (this.displayed) this.recomputeTop(Date.now()); }
     }
     if (patch.roundDuration != null) c.roundDuration = clamp(+patch.roundDuration || 300, 10, 3600);
     if (patch.battleDuration != null) c.battleDuration = clamp(+patch.battleDuration || 45, 1, 600);
@@ -285,7 +290,7 @@ export class Engine extends EventEmitter {
     return level;
   }
 
-  ensurePlayer(username, displayName, now = Date.now()) {
+  ensurePlayer(username, displayName, now = Date.now(), demo = false) {
     const key = String(username || 'مشاهد').trim().slice(0, 60) || 'مشاهد';
     let p = this.players.get(key);
     if (!p) {
@@ -298,10 +303,11 @@ export class Engine extends EventEmitter {
         avatarId: avatarIdFor(key), score: 0, giftScore: 0, commentScore: 0,
         likeScore: 0, otherScore: 0, level: 1, firstSeen: now, lastSeen: now,
         animation: 'idle', animationUntil: 0, comboCount: 0, lastGiftAt: 0,
-        freeWindowStart: now, freeEarned: 0, lastStarLevel: 0,
+        freeWindowStart: now, freeEarned: 0, lastStarLevel: 0, demo: !!demo,
       };
       this.players.set(key, p);
     } else if (displayName) p.displayName = String(displayName).slice(0, 60);
+    if (!demo) p.demo = false; // حدث حقيقي يحوّل الشخصية لحقيقية
     p.lastSeen = now;
     return p;
   }
@@ -316,7 +322,7 @@ export class Engine extends EventEmitter {
     if (this.star?.username === p.username) return 'stage';
     if (p.level >= 4) return 'front';
     if (p.level === 3) return 'dancefloor';
-    if (p.level === 2) return rank <= 10 ? 'dancefloor' : 'crowd';
+    if (p.level === 2) return rank <= this.config.topN ? 'dancefloor' : 'crowd';
     return 'crowd';
   }
 
@@ -342,19 +348,21 @@ export class Engine extends EventEmitter {
       slot,
       stageStatus: isStar ? 'on_stage' : queued ? 'queued' : this.pendingExit.has(p.username) ? 'exiting' : 'none',
       combo: now - p.lastGiftAt <= 6000 ? p.comboCount : 0,
+      demo: !!p.demo,
     };
   }
 
-  // Top20 + grace: الداخل يُرحَّب به فورًا، والخارج يبقى معروضًا حتى تنتهي المهلة
+  // Top topN + grace: الداخل يُرحَّب به فورًا، والخارج يبقى معروضًا حتى تنتهي المهلة
   // (والنجم على المسرح لا يُقطع أبدًا حتى ينتهي عرضه).
   recomputeTop(now = Date.now(), silent = false) {
     const ranked = this.ranked();
     const rankOf = new Map(ranked.map((p, i) => [p.username, i + 1]));
-    const top20 = new Set(ranked.slice(0, 20).map(p => p.username));
+    const topN = this.config.topN;
+    const topSet = new Set(ranked.slice(0, topN).map(p => p.username));
     const graceMs = this.config.graceSeconds * 1000;
 
     for (const username of [...this.displayed]) {
-      if (top20.has(username)) { this.pendingExit.delete(username); continue; }
+      if (topSet.has(username)) { this.pendingExit.delete(username); continue; }
       if (this.star?.username === username) { this.pendingExit.delete(username); continue; }
       if (!this.pendingExit.has(username)) this.pendingExit.set(username, now);
       if (now - this.pendingExit.get(username) >= graceMs) {
@@ -362,27 +370,27 @@ export class Engine extends EventEmitter {
         this.pendingExit.delete(username);
         const p = this.players.get(username);
         if (!silent && p) {
-          this.enqueue({ kind: 'exit', user: username, displayName: p.displayName, label: `👋 ${p.displayName} خرج من Top 20`, duration: 2 }, now);
-          this.log('exit', username, 'خرج من Top 20 بعد انتهاء مهلة السماح', {}, now);
+          this.enqueue({ kind: 'exit', user: username, displayName: p.displayName, label: `👋 ${p.displayName} خرج من Top ${topN}`, duration: 2 }, now);
+          this.log('exit', username, `خرج من Top ${topN} بعد انتهاء مهلة السماح`, {}, now);
         }
       }
     }
-    for (const username of top20) {
+    for (const username of topSet) {
       this.pendingExit.delete(username);
       if (!this.displayed.has(username)) {
         this.displayed.add(username);
         const p = this.players.get(username);
         if (!silent && p) {
           this.enqueue({ kind: 'welcome', user: username, displayName: p.displayName, label: `🎉 أهلًا ${p.displayName} في الديسكو!`, duration: 3 }, now);
-          this.log('welcome', username, `دخل Top 20 (ترتيب ${rankOf.get(username)})`, {}, now);
+          this.log('welcome', username, `دخل Top ${topN} (ترتيب ${rankOf.get(username)})`, {}, now);
         }
       }
     }
-    // slots: Top20 حسب الترتيب 0-19؛ من في grace يحتفظ بمكانه الأخير
+    // slots: Top topN حسب الترتيب؛ من في grace يحتفظ بمكانه الأخير
     for (const username of this.displayed) {
       const rank = rankOf.get(username);
-      if (rank && rank <= 20) this.lastSlot.set(username, rank - 1);
-      else if (!this.lastSlot.has(username)) this.lastSlot.set(username, 19);
+      if (rank && rank <= topN) this.lastSlot.set(username, rank - 1);
+      else if (!this.lastSlot.has(username)) this.lastSlot.set(username, topN - 1);
     }
     return ranked;
   }
@@ -451,7 +459,7 @@ export class Engine extends EventEmitter {
         repeatCount: Math.max(repeatCount, prev?.repeatCount || 0),
         demo: !!ev.demo, lastAt: now,
       });
-      this.ensurePlayer(user, ev.displayName, now);
+      this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
       return { ok: true, streaking: true };
     }
     const pending = this.pendingStreaks.get(streakKey);
@@ -464,7 +472,7 @@ export class Engine extends EventEmitter {
   }
 
   finalizeGift({ user, displayName, giftName, giftId, coins, repeatCount, demo }, now = Date.now()) {
-    const p = this.ensurePlayer(user, displayName, now);
+    const p = this.ensurePlayer(user, displayName, now, !!demo);
     const totalCoins = coins * repeatCount;
     this.markEvent(now);
     this.stats.gifts += repeatCount;
@@ -514,7 +522,7 @@ export class Engine extends EventEmitter {
     const user = String(ev.user || ev.username || 'مشاهد');
     const text = String(ev.text || '').slice(0, 200);
     if (this.isDuplicate(ev.id)) return { ok: false, reason: 'duplicate' };
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     this.markEvent(now);
     this.stats.comments++;
     const norm = normalizeText(text);
@@ -579,7 +587,7 @@ export class Engine extends EventEmitter {
     if (this.isDuplicate(ev.id)) return { ok: false, reason: 'duplicate' };
     const user = String(ev.user || ev.username || 'مشاهد');
     const count = clamp(Math.floor(+ev.count || 1), 1, 100000);
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     this.markEvent(now);
     this.stats.likes += count;
     const applied = this.addPoints(p, this.config.points.like * count, 'like', now);
@@ -591,7 +599,7 @@ export class Engine extends EventEmitter {
   ingestFollow(ev = {}, now = Date.now()) {
     if (this.isDuplicate(ev.id)) return { ok: false, reason: 'duplicate' };
     const user = String(ev.user || ev.username || 'مشاهد');
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     this.markEvent(now);
     this.stats.follows++;
     const applied = this.addPoints(p, this.config.points.follow, 'follow', now);
@@ -603,7 +611,7 @@ export class Engine extends EventEmitter {
   ingestShare(ev = {}, now = Date.now()) {
     if (this.isDuplicate(ev.id)) return { ok: false, reason: 'duplicate' };
     const user = String(ev.user || ev.username || 'مشاهد');
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     this.markEvent(now);
     this.stats.shares++;
     const applied = this.addPoints(p, this.config.points.share, 'share', now);
@@ -660,7 +668,7 @@ export class Engine extends EventEmitter {
     this.vote.voters.add(user);
     opt.votes++;
     this.stats.votes++;
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     const applied = this.addPoints(p, this.config.points.vote, 'vote', now);
     this.log('vote', user, `صوّت لـ ${opt.label} (+${applied})`, { demo: !!ev.demo }, now);
     return { ok: true, vote: opt.id, points: applied };
@@ -733,7 +741,7 @@ export class Engine extends EventEmitter {
     this.battle.voters.add(user);
     this.battle.votes[side]++;
     this.stats.votes++;
-    const p = this.ensurePlayer(user, ev.displayName, now);
+    const p = this.ensurePlayer(user, ev.displayName, now, !!ev.demo);
     const applied = this.addPoints(p, this.config.points.vote, 'vote', now);
     const target = this.players.get(side === 'a' ? this.battle.a : this.battle.b);
     this.log('vote', user, `صوّت في المعركة لـ ${target?.displayName || side} (+${applied})`, { demo: !!ev.demo }, now);
@@ -1034,13 +1042,13 @@ export class Engine extends EventEmitter {
     return {
       round: this.round,
       stats: { ...this.stats },
-      players: [...this.players.values()].map(p => ({
+      players: [...this.players.values()].filter(p => !p.demo).map(p => ({
         username: p.username, displayName: p.displayName, score: p.score,
         giftScore: p.giftScore, commentScore: p.commentScore, likeScore: p.likeScore,
         otherScore: p.otherScore, firstSeen: p.firstSeen, lastSeen: p.lastSeen,
       })),
-      recentGifts: this.recentGifts,
-      log: this.recentEvents.slice(0, 40),
+      recentGifts: this.recentGifts.filter(g => !g.demo),
+      log: this.recentEvents.filter(e => !e.demo).slice(0, 40),
       winners: this.winners,
       lighting: this.lighting, camera: this.camera,
       musicTrack: this.musicTrack, danceStyle: this.danceStyle,
@@ -1052,7 +1060,9 @@ export class Engine extends EventEmitter {
     if (!snap) return;
     this.round = snap.round || 0;
     if (snap.stats) this.stats = { ...this.stats, ...snap.stats };
+    const LEGACY_DEMO = new Set(['sara_disco','ahmed_beats','noura_star','khaled_k','layan_l','omar_o','reem_r','fahad_f','mona_m','youssef_y','hind_h','tarek_t','dina_d','sami_s','rana_r','karim_k','mariam_m','ziad_z','lama_l','hassan_h']);
     for (const s of snap.players || []) {
+      if (s.demo || LEGACY_DEMO.has(s.username)) continue; // لا أسماء وهمية بعد إعادة التشغيل
       const p = this.ensurePlayer(s.username, s.displayName, s.firstSeen || Date.now());
       Object.assign(p, {
         score: s.score || 0, giftScore: s.giftScore || 0, commentScore: s.commentScore || 0,
@@ -1062,8 +1072,8 @@ export class Engine extends EventEmitter {
       p.level = this.levelForScore(p.score);
       p.lastStarLevel = p.level >= 5 ? p.level : 0; // لا إعادة عرض نجم بعد إعادة التشغيل
     }
-    this.recentGifts = snap.recentGifts || [];
-    this.recentEvents = snap.log || [];
+    this.recentGifts = (snap.recentGifts || []).filter(g => !g.demo);
+    this.recentEvents = (snap.log || []).filter(e => !e.demo);
     this.winners = snap.winners || [];
     if (snap.lighting) this.lighting = snap.lighting;
     if (snap.camera) this.camera = snap.camera;
@@ -1078,7 +1088,7 @@ export class Engine extends EventEmitter {
     const rankOf = new Map(ranked.map((p, i) => [p.username, i + 1]));
     const players = ranked
       .filter(p => this.displayed.has(p.username))
-      .map(p => this.playerState(p, rankOf.get(p.username), this.lastSlot.get(p.username) ?? Math.min(19, rankOf.get(p.username) - 1), now));
+      .map(p => this.playerState(p, rankOf.get(p.username), this.lastSlot.get(p.username) ?? Math.min(this.config.topN - 1, rankOf.get(p.username) - 1), now));
     const dur = this.config.roundDuration;
     this.eventTimes = this.eventTimes.filter(t => now - t <= 10000);
     const recent5 = this.eventTimes.filter(t => now - t <= 5000).length;

@@ -62,15 +62,19 @@ test('GET /api/state: عقد كامل وTikTok غير متصل بصدق', async 
   assert.ok(s.camera && s.lighting && s.vote && s.battle && s.stats);
 });
 
-test('Demo seed20: 20 لاعبًا موسومين demo في السجل والهدايا', async () => {
+test('بدء نظيف بلا أسماء وهمية ثم Demo seed5: 5 لاعبين موسومين demo', async () => {
   await post('/api/control', { action: 'reset' });
   await post('/api/control', { action: 'start' });
-  const { status, data } = await post('/api/demo', { scenario: 'seed20' });
+  let s = await getState();
+  assert.equal(s.players.length, 0, 'لا بذرة وهمية عند البدء');
+  assert.equal(s.topSupporter, null);
+  assert.equal(s.config.topN, 5);
+  const { status, data } = await post('/api/demo', { scenario: 'seed5' });
   assert.equal(status, 200);
   assert.equal(data.ok, true);
-  const s = await getState();
-  assert.equal(s.players.length, 20);
-  assert.ok(new Set(s.players.map(p => p.displayName)).size === 20);
+  s = await getState();
+  assert.equal(s.players.length, 5);
+  assert.ok(new Set(s.players.map(p => p.displayName)).size === 5);
   assert.ok(s.recentGifts.length > 0 && s.recentGifts.every(g => g.demo === true), 'هدايا demo موسومة');
   assert.ok(s.log.some(e => e.demo === true), 'سجل demo موسوم');
   assert.ok(s.topSupporter && s.topSupporter.rank === 1);

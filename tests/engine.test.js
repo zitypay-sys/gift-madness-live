@@ -15,75 +15,75 @@ function advance(engine, from, ms, step = 100) {
 const gift = (e, user, coins, now, extra = {}) =>
   e.ingestGift({ user, giftName: extra.giftName || 'Gift', coins, repeatCount: 1, ...extra }, now);
 
-test('seed 20 لاعبًا: أسماء وavatarId ثابت متنوع وslots 0-19 ومواقع متنوعة', () => {
+test('seed 5 لاعبين: أسماء وavatarId ثابت متنوع وslots 0-4 ومواقع متنوعة', () => {
   const e = new Engine();
-  const names = ['سارة', 'أحمد', 'نورة', 'خالد', 'ليان', 'عمر', 'ريم', 'فهد', 'منى', 'يوسف',
-    'هند', 'طارق', 'دينا', 'سامي', 'رنا', 'كريم', 'مريم', 'زياد', 'لمى', 'حسن'];
-  const coins = [220, 160, 120, 90, 70, 55, 40, 32, 25, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1];
+  assert.equal(e.config.topN, 5, 'topN الافتراضي 5');
+  const names = ['سارة', 'أحمد', 'نورة', 'خالد', 'ليان'];
+  const coins = [220, 90, 45, 18, 8];
   names.forEach((displayName, i) =>
     e.ingestGift({ id: `seed${i}`, user: `user_${i}`, displayName, giftName: 'Gift', coins: coins[i] }, 1000 + i));
   const s = e.state(2000);
-  assert.equal(s.players.length, 20);
-  assert.equal(new Set(s.players.map(p => p.displayName)).size, 20, 'أسماء متنوعة');
-  assert.ok(new Set(s.players.map(p => p.avatarId)).size >= 8, 'avatarId متنوع');
+  assert.equal(s.players.length, 5);
+  assert.equal(new Set(s.players.map(p => p.displayName)).size, 5, 'أسماء متنوعة');
+  assert.ok(new Set(s.players.map(p => p.avatarId)).size >= 3, 'avatarId متنوع');
   for (const p of s.players) {
     assert.equal(p.avatarId, avatarIdFor(p.username), 'avatarId ثابت بالـ hash');
     assert.ok(p.avatarId >= 0 && p.avatarId < 20);
-    assert.ok(p.slot >= 0 && p.slot <= 19);
+    assert.ok(p.slot >= 0 && p.slot <= 4);
   }
-  assert.deepEqual(s.players.map(p => p.slot), [...Array(20).keys()], 'slots مرتبة بالترتيب');
-  assert.deepEqual(s.players.map(p => p.rank), [...Array(20).keys()].map(i => i + 1));
+  assert.deepEqual(s.players.map(p => p.slot), [...Array(5).keys()], 'slots مرتبة بالترتيب');
+  assert.deepEqual(s.players.map(p => p.rank), [...Array(5).keys()].map(i => i + 1));
   const locs = new Set(s.players.map(p => p.location));
   assert.ok(locs.has('stage') && locs.has('front') && locs.has('dancefloor'), `مواقع: ${[...locs]}`);
   assert.equal(s.topSupporter.username, 'user_0');
   assert.equal(s.players[0].levelName, 'STAR');
 });
 
-test('Top20: دخول = welcome، وخروج بعد grace لا فورًا، وعودة تلغي الخروج', () => {
+test('Top5: دخول = welcome، وخروج بعد grace لا فورًا، وعودة تلغي الخروج', () => {
   const e = new Engine({ graceSeconds: 10 });
   const actions = collect(e);
-  for (let i = 0; i < 20; i++) gift(e, `u${i}`, 100 - i, 1000 + i); // نقاط متناقصة
+  for (let i = 0; i < 5; i++) gift(e, `u${i}`, 100 - i, 1000 + i); // نقاط متناقصة
   advance(e, 2000, 3000);
-  assert.equal(actions.filter(a => a.kind === 'welcome').length, 20);
+  assert.equal(actions.filter(a => a.kind === 'welcome').length, 5);
 
-  // لاعب جديد يتجاوز الأخير (u19) فيدخل، وu19 يبقى معروضًا فترة grace
-  gift(e, 'newcomer', 85, 6000); // 870 نقطة > u19 (830)
+  // لاعب جديد يتجاوز الأخير (u4) فيدخل، وu4 يبقى معروضًا فترة grace
+  gift(e, 'newcomer', 97, 6000); // 990 نقطة > u4 (980)
   let s = e.state(6000);
   assert.ok(s.players.some(p => p.username === 'newcomer'), 'الداخل ظاهر');
-  assert.ok(s.players.some(p => p.username === 'u19' && p.stageStatus === 'exiting'), 'الخارج في grace');
+  assert.ok(s.players.some(p => p.username === 'u4' && p.stageStatus === 'exiting'), 'الخارج في grace');
   advance(e, 6000, 3000);
   assert.ok(actions.some(a => a.kind === 'welcome' && a.user === 'newcomer'));
   assert.ok(!actions.some(a => a.kind === 'exit'), 'لا exit قبل انتهاء grace');
 
-  // u19 يعود بهدية كبيرة قبل انتهاء المهلة: لا exit ولا welcome مكرر
-  gift(e, 'u19', 200, 9500);
+  // u4 يعود بهدية كبيرة قبل انتهاء المهلة: لا exit ولا welcome مكرر
+  gift(e, 'u4', 200, 9500);
   advance(e, 9500, 12000); // تتجاوز مهلة grace الأصلية
-  assert.ok(!actions.some(a => a.kind === 'exit' && a.user === 'u19'), 'العودة ألغت الخروج');
+  assert.ok(!actions.some(a => a.kind === 'exit' && a.user === 'u4'), 'العودة ألغت الخروج');
   s = e.state(21500);
-  assert.ok(s.players.some(p => p.username === 'u19'));
+  assert.ok(s.players.some(p => p.username === 'u4'));
 });
 
 test('خروج فعلي بعد grace + exit action، واللاعب محفوظ في الكل', () => {
   const e = new Engine({ graceSeconds: 5 });
   const actions = collect(e);
-  for (let i = 0; i < 20; i++) gift(e, `u${i}`, 100 - i, 1000 + i);
-  gift(e, 'newcomer', 85, 2000); // u19 يخرج من Top20
+  for (let i = 0; i < 5; i++) gift(e, `u${i}`, 100 - i, 1000 + i);
+  gift(e, 'newcomer', 97, 2000); // u4 يخرج من Top5
   advance(e, 2000, 4000);
-  assert.ok(e.state(6000).players.some(p => p.username === 'u19'), 'لسه في grace');
+  assert.ok(e.state(6000).players.some(p => p.username === 'u4'), 'لسه في grace');
   advance(e, 6000, 4000); // بعد 5 ثوانٍ من الخروج
-  assert.ok(actions.some(a => a.kind === 'exit' && a.user === 'u19'));
+  assert.ok(actions.some(a => a.kind === 'exit' && a.user === 'u4'));
   const s = e.state(10000);
-  assert.equal(s.players.length, 20);
-  assert.ok(!s.players.some(p => p.username === 'u19'));
-  assert.equal(s.totalPlayers, 21, 'كل المتفاعلين محفوظون');
+  assert.equal(s.players.length, 5);
+  assert.ok(!s.players.some(p => p.username === 'u4'));
+  assert.equal(s.totalPlayers, 6, 'كل المتفاعلين محفوظون');
 });
 
-test('النجم على المسرح لا يُقطع حتى لو سقط من Top20', () => {
+test('النجم على المسرح لا يُقطع حتى لو سقط من Top5', () => {
   const e = new Engine({ graceSeconds: 1, starSeconds: 30 });
   const actions = collect(e);
   gift(e, 'star_user', 160, 1000); // 1620 نقطة = STAR ويصعد المسرح
   assert.equal(e.star.username, 'star_user');
-  for (let i = 0; i < 20; i++) gift(e, `big${i}`, 300, 2000 + i); // يدفعونه خارج Top20
+  for (let i = 0; i < 5; i++) gift(e, `big${i}`, 300, 2000 + i); // يدفعونه خارج Top5
   advance(e, 3000, 10000); // grace انتهت من زمان لكن عرضه لم ينتهِ
   const s = e.state(13000);
   assert.ok(s.players.some(p => p.username === 'star_user' && p.location === 'stage'), 'باقي على المسرح');

@@ -26,8 +26,15 @@ const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'Content-
 
 await post('/api/control', { action: 'reset' });
 await post('/api/control', { action: 'start' });
-await post('/api/demo', { scenario: 'seed20' });
+
 await page.goto(`${base}/live?obs=1&lite=1`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(5000);
+await post('/api/control', { action: 'camera', mode: 'club' });
+await page.waitForTimeout(1500);
+const emptyOut = path.join(outDir, 'screenshot-live-empty.png');
+await page.screenshot({ path: emptyOut, timeout: 90000 });
+console.log('حُفظت لقطة الصالة الفارغة:', emptyOut, fs.statSync(emptyOut).size, 'bytes');
+await post('/api/demo', { scenario: 'seed5' });
 await page.waitForTimeout(6000);
 await post('/api/control', { action: 'camera', mode: 'club' });
 await post('/api/demo', { scenario: 'rose' });
