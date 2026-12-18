@@ -35,6 +35,7 @@ export const DEFAULT_CONFIG = {
   starSeconds: 30,
   voteSeconds: 20,
   battleBonus: 300,
+  autoBattleEveryRounds: 2,
   lang: 'ar',
   volume: 0.8,
   music: true,
@@ -194,6 +195,7 @@ export class Engine extends EventEmitter {
     if (patch.starSeconds != null) c.starSeconds = clamp(+patch.starSeconds || 30, 1, 600);
     if (patch.voteSeconds != null) c.voteSeconds = clamp(+patch.voteSeconds || 20, 2, 300);
     if (patch.battleBonus != null) c.battleBonus = clamp(+patch.battleBonus || 0, 0, 100000);
+    if (patch.autoBattleEveryRounds != null) c.autoBattleEveryRounds = clamp(Math.round(+patch.autoBattleEveryRounds || 0), 0, 20);
     if (['ar', 'en'].includes(patch.lang)) c.lang = patch.lang;
     if (patch.volume != null) c.volume = clamp(+patch.volume || 0, 0, 1);
     if (patch.music != null) c.music = !!patch.music;
@@ -917,6 +919,15 @@ export class Engine extends EventEmitter {
     this.log('round', '', `بدأت الجولة ${this.round}`, {}, now);
     this.enqueue({ kind: 'celebrate', user: '', label: `🪩 الجولة ${this.round} بدأت!`, duration: 3 }, now);
     this.recomputeTop(now);
+    // معركة رقص تلقائية كل N جولة بين أفضل متفاعلين حقيقيين
+    const every = this.config.autoBattleEveryRounds;
+    if (every > 0 && this.round % every === 0 && !this.battle.active && !this.star) {
+      const real = this.ranked().filter(p => !p.demo);
+      if (real.length >= 2) {
+        this.enqueue({ kind: 'celebrate', user: '', label: '⚔️ معركة رقص! صوّتوا لنجمكم بالهدايا والتعليقات', duration: 4 }, now);
+        this.startBattle(real[0].username, real[1].username, now);
+      }
+    }
   }
 
   stop(now = Date.now()) {
