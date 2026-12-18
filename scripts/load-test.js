@@ -1,22 +1,18 @@
-// اختبار حمل سريع: 250 حدثًا مختلطًا دفعة واحدة ضد محرك الأحداث
+// اختبار حمل سريع داخل المحرك مباشرة: 500 حدث مختلط وقياس الزمن والقائمة
 import { Engine } from '../server/engine.js';
-const e = new Engine();
-let dispatched = 0;
-e.on('action', () => dispatched++);
-e.start(Date.now());
+const engine = new Engine({});
+engine.start(Date.now());
 const t0 = Date.now();
-for (let i = 0; i < 250; i++) {
-  const now = t0 + i;
-  if (i % 5 === 0) e.ingestGift({ id: `l${i}`, user: `مشاهد${i % 50}`, giftName: 'Rose', coins: 1 }, now);
-  else if (i % 5 === 1) e.ingestGift({ id: `l${i}`, user: `مشاهد${i % 50}`, giftName: 'Heart', coins: 5 }, now);
-  else if (i % 5 === 2) e.ingestComment({ id: `l${i}`, user: `معلق${i}`, text: 'اقفز' }, now);
-  else if (i % 5 === 3) e.ingestLike({ id: `l${i}`, user: `مشاهد${i % 50}`, count: 4 }, now);
-  else e.ingestGift({ id: `l${i}`, user: `مشاهد${i % 50}`, giftName: 'Galaxy', coins: 1000 }, now);
+for (let i = 0; i < 500; i++) {
+  const user = 'user' + (i % 60);
+  if (i % 3 === 0) engine.ingestGift({ id: 'g' + i, user, giftName: i % 9 === 0 ? 'Crown' : 'Rose', coins: i % 9 === 0 ? 500 : 1, repeatCount: 1, demo: true });
+  else if (i % 3 === 1) engine.ingestComment({ id: 'c' + i, user, text: 'ارقص', demo: true });
+  else engine.ingestLike({ id: 'l' + i, user, count: 5, demo: true });
 }
 const ingestMs = Date.now() - t0;
-console.log(`استيعاب 250 حدثًا في ${ingestMs}ms`);
-console.log(`طول القائمة بعد الدمج: ${e.queue.length} (الحد الأقصى ${e.maxQueue})`);
-console.log(`إحصائيات: هدايا=${e.stats.gifts} عملات=${e.stats.coins} تعليقات=${e.stats.comments} لايكات=${e.stats.likes} مسقطة=${e.stats.dropped}`);
-for (let t = t0; t < t0 + 60000; t += 50) e.tick(t);
-console.log(`أفعال منفذة بعد التفريغ: ${dispatched}، القائمة المتبقية: ${e.queue.length}`);
-console.log(e.queue.length === 0 ? '✅ نجح اختبار الحمل' : '❌ القائمة لم تُفرَّغ');
+let now = Date.now();
+for (let s = 0; s < 160; s++) { now += 1000; engine.tick(now); } // يتجاوز فترة السماح 120ث
+const st = engine.state();
+console.log(`500 حدث في ${ingestMs}ms — قائمة بعد التصريف=${st.queueLength} لاعبون Top=${st.players.length} أحداث=${st.stats.events} مكرر=${st.stats.deduped} محذوف=${st.stats.dropped}`);
+if (st.players.length > 20) { console.error('فشل: أكثر من 20 لاعبًا معروضًا'); process.exit(1); }
+console.log('load-test ناجح');

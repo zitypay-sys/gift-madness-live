@@ -1,4 +1,4 @@
-// طبقة اتصال TikTok LIVE — مستقلة تمامًا عن محرك اللعبة.
+// طبقة اتصال TikTok LIVE — مستقلة تمامًا عن محرك الديسكو.
 //
 // ⚠️ حقيقة مهمة: لا يوجد API رسمي عام من TikTok لاستقبال أحداث هدايا/تعليقات
 // البث المباشر. هذه الطبقة تستخدم مكتبة tiktok-live-connector وهي مكتبة
@@ -48,9 +48,7 @@ export class TikTokBridge {
     try {
       const state = await conn.connect();
       this.backoffMs = 5000;
-      this.engine.setTikTokStatus('connected', {
-        username: this.username, error: null,
-      });
+      this.engine.setTikTokStatus('connected', { username: this.username, error: null });
       this.engine.log('tiktok', '', `متصل فعليًا ببث @${this.username} (roomId: ${state?.roomId ?? '؟'}) — بانتظار أول حدث حقيقي`);
     } catch (err) {
       const msg = err?.message || String(err);
@@ -73,12 +71,14 @@ export class TikTokBridge {
 
   #bind(conn) {
     const eng = this.engine;
-    const userOf = d => d?.user?.nickname || d?.user?.uniqueId || d?.uniqueId || d?.nickname || 'مشاهد';
+    // username ثابت للهوية/avatar، وdisplayName للعرض
+    const userOf = d => d?.user?.uniqueId || d?.uniqueId || d?.user?.nickname || d?.nickname || 'مشاهد';
+    const nameOf = d => d?.user?.nickname || d?.nickname || userOf(d);
     const idOf = d => d?.common?.msgId || d?.msgId || d?.id || undefined;
 
     conn.on('chat', d => {
       eng.markRealEvent();
-      eng.ingestComment({ id: idOf(d), user: userOf(d), text: d?.comment || '' });
+      eng.ingestComment({ id: idOf(d), user: userOf(d), displayName: nameOf(d), text: d?.comment || '' });
     });
     conn.on('gift', d => {
       eng.markRealEvent();
@@ -86,6 +86,7 @@ export class TikTokBridge {
       eng.ingestGift({
         id: idOf(d),
         user: userOf(d),
+        displayName: nameOf(d),
         giftId: d?.giftId ?? ext?.id ?? '',
         giftName: ext?.name || d?.giftName || 'Gift',
         coins: ext?.diamondCount ?? ext?.cost ?? d?.diamondCount ?? 0,
@@ -96,10 +97,25 @@ export class TikTokBridge {
     });
     conn.on('like', d => {
       eng.markRealEvent();
-      eng.ingestLike({ id: idOf(d), user: userOf(d), count: d?.likeCount ?? d?.count ?? 1 });
+      eng.ingestLike({ id: idOf(d), user: userOf(d), displayName: nameOf(d), count: d?.likeCount ?? d?.count ?? 1 });
+    });
+    conn.on('follow', d => {
+      eng.markRealEvent();
+      eng.ingestFollow({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+    });
+    conn.on('share', d => {
+      eng.markRealEvent();
+      eng.ingestShare({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+    });
+    // بعض إصدارات المكتبة تجمع follow/share في حدث social
+    conn.on('social', d => {
+      eng.markRealEvent();
+      const action = String(d?.displayType || d?.action || '').toLowerCase();
+      if (action.includes('follow')) eng.ingestFollow({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+      else if (action.includes('share')) eng.ingestShare({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+      else eng.log('social', userOf(d), 'حدث اجتماعي من TikTok');
     });
     conn.on('member', d => { eng.markRealEvent(); eng.log('join', userOf(d), 'انضم إلى البث'); });
-    conn.on('share', d => { eng.markRealEvent(); eng.log('share', userOf(d), 'شارك البث'); });
     conn.on('streamEnd', () => {
       eng.setTikTokStatus('disconnected', { error: 'انتهى البث' });
       this.wantConnected = false;
@@ -108,7 +124,7 @@ export class TikTokBridge {
     conn.on('disconnected', () => {
       if (!this.wantConnected) return;
       eng.setTikTokStatus('disconnected', { error: 'انقطع الاتصال — إعادة محاولة تلقائية' });
-      this.onSnapshot?.(); // حفظ حالة الجولة عند الانقطاع
+      this.onSnapshot?.(); // حفظ الحالة عند الانقطاع
       this.#scheduleReconnect();
     });
     conn.on('error', err => {

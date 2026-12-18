@@ -1,9 +1,9 @@
 {
-  "name": "gift-madness-live",
+  "name": "gift-disco-live",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "GIFT MADNESS LIVE - لعبة تفاعلية ثلاثية الأبعاد لبث TikTok LIVE",
+  "description": "GIFT DISCO LIVE - ديسكو تفاعلي ثلاثي الأبعاد لبث TikTok LIVE: Top 20 مشاهدًا يرقصون ويتنافسون",
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test \"tests/*.test.js\"",

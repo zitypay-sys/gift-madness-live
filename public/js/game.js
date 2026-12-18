@@ -1,34 +1,81 @@
-// GIFT MADNESS LIVE — مشهد Three.js: فلفل 🌶️ ضد أبو كرش 👹
-// كل المجسمات إجرائية (بدون ملفات خارجية) حتى يعمل المشروع فورًا بعد npm install.
+// GIFT DISCO LIVE 🪩 — صالة ديسكو ثلاثية الأبعاد إجرائية (Three.js)
+// عقد السيرفر: WS يرسل {type:'state',state} و {type:'action',action:{kind,user,label,...}}
 import * as THREE from 'three';
-import { GameAudio } from './audio.js';
+import { DiscoAudio } from './audio.js';
 
 const params = new URLSearchParams(location.search);
-if (params.get('obs') === '1') document.body.classList.add('obs');
-// وضع خفيف للبث من أجهزة بلا GPU (رندر برمجي): بلا ظلال/تنعيم وبكسلات أقل لرفع FPS
+const OBS = params.get('obs') === '1';
+if (OBS) document.body.classList.add('obs');
+// وضع خفيف للبث بلا GPU: بلا ظلال/تنعيم وبكسلات أقل
 const LITE = params.get('lite') === '1';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 
-const audio = new GameAudio();
-addEventListener('pointerdown', () => audio.ensure(), { once: false });
+// ---------- اللغة (عربي أولًا + toggle محفوظ) ----------
+let lang = localStorage.getItem('gift-disco-lang') || 'ar';
+let langLocked = !!localStorage.getItem('gift-disco-lang');
+const I18N = {
+  ar: {
+    round: 'الجولة', waiting: 'بانتظار البدء', paused: '⏸️ إيقاف مؤقت',
+    topSupporter: '👑 أعلى داعم', top5: '🏆 الأفضل', vote: '🗳️ صوّتوا!',
+    demo: 'وضع Demo', connecting: 'يتصل بـ TikTok…', connected: 'TikTok مباشر 🔴',
+    disconnected: 'TikTok غير متصل ⚠️', points: 'نقطة',
+    goal: '🎯 الهدف: اجمع النقاط واصعد حتى تصبح SUPERSTAR وتمسك المايك على المسرح 🎤',
+    earn: '🎁 الهدية = نقاط كبيرة • اكتب «ارقص» في التعليقات • اللايك والتصويت = نقاط مجانية ❤️',
+    note: '⭐ أفضل 20 فقط يظهرون في الصالة بشخصياتهم وأسمائهم — هل ستكون منهم؟',
+    welcome: u => `🎉 أهلًا ${u} في الصالة!`, levelup: (u, l) => `⬆️ ${u} وصل إلى ${l}!`,
+    mic: u => `🎤 ${u} هو الـ SUPERSTAR ويمسك المايك!`, stage: u => `🌟 ${u} صعد إلى المسرح!`,
+    battleStart: '⚔️ بدأت معركة الرقص! ادعموا بطلكم بالهدايا 🎁',
+    battleWin: u => `🏆 ${u} فاز بمعركة الرقص!`, voteStart: '🗳️ بدأ التصويت!',
+    combo: n => `COMBO ×${n} 🔥`,
+    phases: { idle: 'بانتظار البدء', intro: '🎬 بداية الجولة', play: '🪩 الحفلة شغالة', dance: '🪩 الحفلة شغالة', vote: '🗳️ تصويت!', battle: '⚔️ معركة رقص', result: '🏁 النتيجة', paused: '⏸️ إيقاف مؤقت' },
+  },
+  en: {
+    round: 'Round', waiting: 'Waiting to start', paused: '⏸️ Paused',
+    topSupporter: '👑 Top Supporter', top5: '🏆 Top 5', vote: '🗳️ Vote now!',
+    demo: 'Demo mode', connecting: 'Connecting to TikTok…', connected: 'TikTok LIVE 🔴',
+    disconnected: 'TikTok offline ⚠️', points: 'pts',
+    goal: '🎯 Goal: earn points, climb up, become the SUPERSTAR and grab the mic on stage 🎤',
+    earn: '🎁 Gifts = big points • Type "dance" in chat • Likes & votes = free points ❤️',
+    note: '⭐ Only the Top 20 appear in the club with their avatars & names — will you be one?',
+    welcome: u => `🎉 Welcome ${u} to the club!`, levelup: (u, l) => `⬆️ ${u} reached ${l}!`,
+    mic: u => `🎤 ${u} is the SUPERSTAR on the mic!`, stage: u => `🌟 ${u} is on stage!`,
+    battleStart: '⚔️ Dance battle started! Support your star with gifts 🎁',
+    battleWin: u => `🏆 ${u} won the dance battle!`, voteStart: '🗳️ Voting started!',
+    combo: n => `COMBO ×${n} 🔥`,
+    phases: { idle: 'Waiting to start', intro: '🎬 Round intro', play: '🪩 Party on!', dance: '🪩 Party on!', vote: '🗳️ Vote!', battle: '⚔️ Dance battle', result: '🏁 Result', paused: '⏸️ Paused' },
+  },
+};
+const T = () => I18N[lang] || I18N.ar;
+const LEVEL_NAMES = ['GUEST', 'ACTIVE', 'DANCER', 'VIP', 'STAR', 'SUPERSTAR'];
+const LEVEL_COLORS = ['#b0bec5', '#69f0ae', '#40c4ff', '#d500f9', '#ffb300', '#ffe082'];
+
+// ---------- الصوت ----------
+const audio = new DiscoAudio();
+audio.forceObs = OBS;
+if (OBS) audio.ensure(true);
+addEventListener('pointerdown', () => audio.ensure());
 addEventListener('keydown', () => audio.ensure());
 
 // ---------- renderer / scene ----------
-const container = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
 renderer.setPixelRatio(LITE ? 0.75 : Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-container.appendChild(renderer.domElement);
+$('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 30, 90);
+scene.background = new THREE.Color(0x12041f);
+scene.fog = new THREE.Fog(0x12041f, 26, 60);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
-const CAM_HOME = new THREE.Vector3(0, 5.6, 20);
-camera.position.copy(CAM_HOME);
-camera.lookAt(0, 3.0, 0);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 120);
+camera.position.set(0, 9.5, 26);
+const camTarget = new THREE.Vector3(0, 2.4, -2.5);
+const camGoalPos = camera.position.clone();
+const camGoalTarget = camTarget.clone();
+camera.lookAt(camTarget);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -36,455 +83,403 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ---------- إضاءة ----------
-const hemi = new THREE.HemisphereLight(0xffffff, 0x8a5a2b, 1.05);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2cc, 2.4);
-sun.position.set(8, 16, 10);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
-sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -6;
-scene.add(sun);
-const fill = new THREE.PointLight(0xff9ecb, 60, 40);
-fill.position.set(-8, 7, 8);
-scene.add(fill);
-const rim = new THREE.PointLight(0x66ccff, 50, 40);
-rim.position.set(9, 6, -6);
-scene.add(rim);
-
-// ---------- خامات مشتركة ----------
+// ---------- خامات وأدوات بناء ----------
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...opts });
-const MATS = {
-  white: mat(0xffffff), black: mat(0x222222, { roughness: 0.35 }),
-  green: mat(0x2e9e44), darkGreen: mat(0x1e7031),
-  gold: mat(0xffc400, { metalness: 0.75, roughness: 0.25, emissive: 0x664d00 }),
-  pink: mat(0xff8fab), skin: mat(0xffd9b3),
-  wood: mat(0x8d5a2b), steel: mat(0xb0bec5, { metalness: 0.7, roughness: 0.3 }),
-  yellow: mat(0xffd93d), purple: mat(0x7b4bb7), teal: mat(0x1fa8a0),
+const glowMat = (color, i = 1) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: i, roughness: 0.4 });
+const basicMat = (color, opts = {}) => new THREE.MeshBasicMaterial({ color, ...opts });
+function mesh(geo, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  if (!LITE) { m.castShadow = true; m.receiveShadow = true; }
+  return m;
+}
+const ball = (r, material, x, y, z, sx = 1, sy = 1, sz = 1) => {
+  const m = mesh(new THREE.SphereGeometry(r, LITE ? 14 : 24, LITE ? 10 : 18), material, x, y, z);
+  m.scale.set(sx, sy, sz); return m;
 };
-const shadowed = m => { m.castShadow = true; m.receiveShadow = true; return m; };
-function ball(r, material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-  const m = shadowed(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 22), material));
-  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
-  return m;
-}
-function box(w, h, d, material, x = 0, y = 0, z = 0) {
-  const m = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material));
-  m.position.set(x, y, z);
-  return m;
-}
-function cyl(rt, rb, h, material, x = 0, y = 0, z = 0, seg = 24) {
-  const m = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material));
-  m.position.set(x, y, z);
-  return m;
-}
+const box = (w, h, d, material, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), material, x, y, z);
+const cyl = (rt, rb, h, material, x, y, z, seg = 18) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material, x, y, z);
 
-// ---------- السماء والديكور ----------
-const skyGroup = new THREE.Group(); scene.add(skyGroup);
-const sunBall = new THREE.Mesh(new THREE.SphereGeometry(2.2, 24, 18),
-  new THREE.MeshBasicMaterial({ color: 0xffdf5e }));
-sunBall.position.set(-11, 13.5, -26); skyGroup.add(sunBall);
-const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 18),
-  new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.35 }));
-sunGlow.position.copy(sunBall.position); skyGroup.add(sunGlow);
+// ---------- إضاءة أساسية ----------
+scene.add(new THREE.HemisphereLight(0x8e6cc8, 0x1a0530, 0.85));
+const keyLight = new THREE.DirectionalLight(0xfff2cc, 1.5);
+keyLight.position.set(6, 15, 12);
+if (!LITE) {
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.left = -11; keyLight.shadow.camera.right = 11;
+  keyLight.shadow.camera.top = 13; keyLight.shadow.camera.bottom = -4;
+}
+scene.add(keyLight);
+const pinkLight = new THREE.PointLight(0xff2e93, 90, 34); pinkLight.position.set(-7, 7, 4); scene.add(pinkLight);
+const cyanLight = new THREE.PointLight(0x00c8ff, 90, 34); cyanLight.position.set(7, 7, 4); scene.add(cyanLight);
+const stageLight = new THREE.SpotLight(0xffe9a8, 260, 40, 0.5, 0.55, 1.4);
+stageLight.position.set(0, 11, 2);
+stageLight.target.position.set(0, 1.4, -6.4);
+scene.add(stageLight, stageLight.target);
 
-// قوس قزح
-[0xff5252, 0xff9800, 0xffeb3b, 0x69f0ae, 0x40c4ff, 0xb388ff].forEach((c, i) => {
-  const arc = new THREE.Mesh(
-    new THREE.TorusGeometry(15.5 - i * 0.55, 0.27, 10, 60, Math.PI),
-    new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75 }));
-  arc.position.set(0, 1.5, -24);
-  skyGroup.add(arc);
+// ---------- هيكل الصالة ----------
+const club = new THREE.Group(); scene.add(club);
+const STAGE_Y = 1.15, STAGE_Z = -6.5;
+
+// أرضية داكنة + جدران
+const floorBase = box(17, 0.3, 24, mat(0x1b0a33, { roughness: 0.35, metalness: 0.25 }), 0, -0.16, -1);
+club.add(floorBase);
+const backWall = box(17, 13, 0.4, mat(0x1e0838, { roughness: 0.9 }), 0, 6.5, -9.8);
+backWall.castShadow = false; club.add(backWall);
+[-8.4, 8.4].forEach(x => {
+  const wall = box(0.4, 13, 24, mat(0x180632, { roughness: 0.95 }), x, 6.5, -1);
+  wall.castShadow = false; club.add(wall);
+});
+// شرائط نيون على الجدار الخلفي
+const neonStrips = [];
+[-7.4, -6.4, 6.4, 7.4].forEach((x, i) => {
+  const c = [0xff2e93, 0x00e5ff, 0x00e5ff, 0xff2e93][i];
+  const s = box(0.14, 10.5, 0.1, glowMat(c, 1.6), x, 5.6, -9.55);
+  s.castShadow = false; club.add(s); neonStrips.push(s);
+});
+const topStrip = box(15.6, 0.16, 0.1, glowMat(0xd500f9, 1.5), 0, 11.4, -9.55);
+topStrip.castShadow = false; club.add(topStrip); neonStrips.push(topStrip);
+
+// أعمدة نيون جانبية
+const pillars = [];
+[-6.9, 6.9].forEach(x => [-4.5, 0.5, 5.5].forEach((z, i) => {
+  const c = [0xd500f9, 0x00e5ff, 0xff2e93][i];
+  const p = cyl(0.17, 0.17, 8.6, glowMat(c, 1.25), x, 4.3, z, 12);
+  p.castShadow = false; club.add(p); pillars.push(p);
+  club.add(cyl(0.34, 0.42, 0.35, mat(0x2a1450), x, 0.18, z, 12));
+}));
+
+// ---------- أرضية الرقص المضيئة (InstancedMesh تنبض مع الإيقاع) ----------
+const TILE_COLS = 8, TILE_ROWS = 8, TILE = 1.42;
+const tileMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(TILE * 0.94, 0.16, TILE * 0.94),
+  new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  TILE_COLS * TILE_ROWS);
+tileMesh.position.set(0, 0.02, 0);
+club.add(tileMesh);
+const TILE_PALETTE = [0xff2e93, 0x00c8ff, 0xffe082, 0x69f0ae, 0xd500f9, 0xff7b39, 0x40c4ff, 0xff5c8a]
+  .map(c => new THREE.Color(c));
+const tileDummy = new THREE.Object3D();
+const tilePos = [];
+for (let ix = 0; ix < TILE_COLS; ix++) for (let iz = 0; iz < TILE_ROWS; iz++) {
+  const x = (ix - (TILE_COLS - 1) / 2) * TILE;
+  const z = 4.6 - iz * TILE;
+  tilePos.push({ x, z, ix, iz });
+  tileDummy.position.set(x, 0, z); tileDummy.updateMatrix();
+  tileMesh.setMatrixAt(tilePos.length - 1, tileDummy.matrix);
+  tileMesh.setColorAt(tilePos.length - 1, TILE_PALETTE[(ix + iz) % TILE_PALETTE.length]);
+}
+tileMesh.instanceMatrix.needsUpdate = true;
+// إطار نيون حول أرضية الرقص
+[[0, 5.45, 11.9, 0.14], [0, -5.6, 11.9, 0.14]].forEach(([x, z, w, d]) => {
+  const s = box(w, 0.1, d, glowMat(0x00e5ff, 1.4), x, 0.08, z); s.castShadow = false; club.add(s);
+});
+[-5.95, 5.95].forEach(x => {
+  const s = box(0.14, 0.1, 11.2, glowMat(0xff2e93, 1.4), x, 0.08, -0.05); s.castShadow = false; club.add(s);
 });
 
-// غيوم
-const clouds = [];
-function makeCloud(x, y, z, s) {
-  const g = new THREE.Group();
-  const cm = mat(0xffffff, { roughness: 1 });
-  [[0, 0, 0, 1.15], [1.1, -0.15, 0, 0.85], [-1.1, -0.2, 0, 0.8], [0.4, 0.45, 0, 0.8]]
-    .forEach(([cx, cy, cz, r]) => { const b = ball(r, cm, cx, cy, cz); b.castShadow = false; g.add(b); });
-  g.position.set(x, y, z); g.scale.setScalar(s);
-  skyGroup.add(g); clouds.push(g);
-  return g;
-}
-makeCloud(-9, 11.5, -18, 1.3); makeCloud(8.5, 12.8, -20, 1.6);
-makeCloud(-4, 14, -24, 1.1); makeCloud(12, 9.5, -14, 0.9); makeCloud(-13, 8.5, -13, 0.85);
-
-// نجوم (تظهر في الثيم الليلي)
-const starGeo = new THREE.BufferGeometry();
-{
-  const pts = [];
-  for (let i = 0; i < 500; i++) pts.push((Math.random() - 0.5) * 90, 6 + Math.random() * 30, -20 - Math.random() * 25);
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-}
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0 }));
-scene.add(stars);
-
-// جبال خلفية
-[[-15, -22, 7, 0x8e6cc8], [14, -24, 9, 0x6a8fd0], [0, -36, 8.5, 0xb39ddb], [-24, -18, 6, 0x7fb069], [24, -17, 6, 0x7fb069]]
-  .forEach(([x, z, h, c]) => {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(h * 0.85, h, 7), mat(c, { flatShading: true }));
-    m.position.set(x, h / 2 - 0.5, z); scene.add(m);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(h * 0.3, h * 0.36, 7), mat(0xffffff, { flatShading: true }));
-    cap.position.set(x, h - h * 0.18 - 0.5, z); scene.add(cap);
-  });
-
-// ---------- الساحة ----------
-const THEMES = {
-  candy:  { sky: 0x8fd8ff, fog: 0xaee6ff, tiles: [0xff8fab, 0xffd93d, 0x6ee7c8, 0x8ecbff, 0xc39bff], hemi: 1.05, sun: 2.4, stars: 0, ground: 0x58c472 },
-  night:  { sky: 0x141b3d, fog: 0x1d2650, tiles: [0x3d348b, 0x5a4fcf, 0x2a9d8f, 0x8338ec, 0x3a86ff], hemi: 0.55, sun: 1.1, stars: 1, ground: 0x1f3a4d },
-  desert: { sky: 0xffc98a, fog: 0xffd9a8, tiles: [0xe8a34c, 0xf2c063, 0xd97b3f, 0xf7dc9a, 0xc96f4a], hemi: 1.0, sun: 2.6, stars: 0, ground: 0xe0aa5e },
-};
-let currentTheme = 'candy';
-
-const groundBase = cyl(13.5, 15, 1.2, mat(0x58c472), 0, -1.25, -2, 40);
-groundBase.receiveShadow = true;
-scene.add(groundBase);
-
-const tiles = [];
-const tileGeo = new THREE.BoxGeometry(1.72, 0.5, 1.72);
-for (let ix = -4; ix <= 4; ix++) {
-  for (let iz = -3; iz <= 3; iz++) {
-    const t = new THREE.Mesh(tileGeo, mat(0xffffff));
-    t.position.set(ix * 1.82, -0.45, iz * 1.82 - 0.6);
-    t.receiveShadow = true; t.castShadow = false;
-    t.userData.phase = (ix + iz) * 0.55;
-    scene.add(t); tiles.push(t);
-  }
-}
-// حافة الساحة الذهبية
-const rimRing = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.22, 12, 64), MATS.gold);
-rimRing.rotation.x = Math.PI / 2; rimRing.position.set(0, -0.15, -0.6);
-scene.add(rimRing);
-
-// منصات قفز جانبية + منصات نطّاطة
-const platforms = [];
-function makePlatform(x, y, z, color, w = 2.6) {
-  const g = new THREE.Group();
-  const top = cyl(w / 2, w / 2 * 0.82, 0.42, mat(color), 0, 0, 0, 28);
-  const trim = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.09, 10, 40), MATS.white);
-  trim.rotation.x = Math.PI / 2; trim.position.y = 0.2;
-  g.add(top, trim);
-  g.position.set(x, y, z);
-  scene.add(g);
-  platforms.push({ x, topY: y + 0.21, r: w / 2, group: g, baseY: y });
-  return g;
-}
-makePlatform(-5.6, 1.7, -1.2, 0xff6b9d, 2.9);
-makePlatform(5.6, 1.7, -1.2, 0x4cc9f0, 2.9);
-makePlatform(-3.4, 3.6, -3.4, 0xffd93d, 2.4);
-makePlatform(3.4, 3.6, -3.4, 0x95d96b, 2.4);
-makePlatform(0, 5.2, -5.2, 0xc39bff, 2.6);
-// نطّاطات
-[[-2.8, 0x00e5ff], [2.8, 0xff4081]].forEach(([x, c]) => {
-  const pad = cyl(0.85, 1.0, 0.35, mat(c, { emissive: c, emissiveIntensity: 0.35 }), x, 0.0, 1.6, 24);
-  scene.add(pad);
-  platforms.push({ x, topY: 0.18, r: 0.9, bounce: true, group: pad, baseY: 0 });
+// ---------- المسرح + الشاشة العملاقة ----------
+const stage = box(9.6, STAGE_Y, 3.9, mat(0x2a1450, { roughness: 0.4, metalness: 0.2 }), 0, STAGE_Y / 2, STAGE_Z);
+club.add(stage);
+const stageTrim = box(9.7, 0.14, 0.14, glowMat(0xffd54f, 1.7), 0, STAGE_Y + 0.02, STAGE_Z + 1.96);
+stageTrim.castShadow = false; club.add(stageTrim);
+const stageTrim2 = box(9.7, 0.1, 3.95, glowMat(0xd500f9, 0.55), 0, 0.22, STAGE_Z);
+stageTrim2.castShadow = false; club.add(stageTrim2);
+// درجات أمام المسرح
+[-1.6, 1.6].forEach(x => {
+  club.add(box(1.7, 0.38, 0.8, mat(0x3a1c66), x, 0.19, STAGE_Z + 2.35));
+  club.add(box(1.7, 0.76, 0.7, mat(0x331860), x, 0.38, STAGE_Z + 2.05));
 });
 
-// أشجار حلوى وبالونات
-function candyTree(x, z, color, s = 1) {
-  const g = new THREE.Group();
-  g.add(cyl(0.16, 0.24, 1.6, MATS.wood, 0, 0.8, 0));
-  g.add(ball(0.95, mat(color), 0, 2.15, 0));
-  g.add(ball(0.62, mat(color), 0.55, 1.75, 0.2));
-  g.add(ball(0.55, mat(0xffffff), -0.5, 1.85, -0.15));
-  [[0.4, 2.5, 0.6], [-0.6, 2.3, 0.45], [0.1, 1.9, 0.8]].forEach(([fx, fy, fz]) =>
-    g.add(ball(0.13, MATS.pink, fx, fy, fz)));
-  g.position.set(x, -0.2, z); g.scale.setScalar(s);
-  scene.add(g);
+// شاشة خلفية canvas texture
+const screenCanvas = document.createElement('canvas');
+screenCanvas.width = 1024; screenCanvas.height = 540;
+const screenCtx = screenCanvas.getContext('2d');
+const screenTex = new THREE.CanvasTexture(screenCanvas);
+screenTex.colorSpace = THREE.SRGBColorSpace;
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.6),
+  new THREE.MeshBasicMaterial({ map: screenTex }));
+screenMesh.position.set(0, 6.1, -9.55);
+club.add(screenMesh);
+const screenFrame = box(11.0, 6.0, 0.18, mat(0x0d0221, { roughness: 0.3, metalness: 0.5 }), 0, 6.1, -9.68);
+screenFrame.castShadow = false; club.add(screenFrame);
+let screenKey = '', screenEqTick = 0;
+function drawScreen(starName, starLevel, beat) {
+  const c = screenCtx, W = 1024, H = 540;
+  const g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#2a0650'); g.addColorStop(0.5, '#12041f'); g.addColorStop(1, '#3d0a5e');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // دوائر ديسكو خلفية
+  const cols = ['#ff2e93', '#00c8ff', '#ffe082', '#d500f9', '#69f0ae'];
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 173) % W), y = ((i * 97) % H), r = 14 + (i % 5) * 13;
+    c.globalAlpha = 0.16 + 0.12 * Math.sin(beat * 2 + i);
+    c.fillStyle = cols[i % cols.length];
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = 1;
+  // أعمدة إيكولايزر أسفل الشاشة
+  for (let i = 0; i < 32; i++) {
+    const h = 26 + Math.abs(Math.sin(beat * 3.1 + i * 0.7)) * 95;
+    c.fillStyle = cols[i % cols.length]; c.globalAlpha = 0.75;
+    c.fillRect(18 + i * 31, H - h, 20, h);
+  }
+  c.globalAlpha = 1; c.textAlign = 'center';
+  if (starName && starLevel >= 6) {
+    c.fillStyle = '#ffe082'; c.font = '900 74px "Segoe UI", Arial';
+    c.shadowColor = '#ff8f00'; c.shadowBlur = 34;
+    c.fillText('⭐ SUPERSTAR ⭐', W / 2, 130);
+    c.fillStyle = '#ffffff'; c.font = '900 96px "Segoe UI", Arial';
+    c.shadowColor = '#d500f9'; c.shadowBlur = 40;
+    c.fillText(fitText(c, starName, W - 120), W / 2, 268);
+    c.shadowBlur = 0; c.fillStyle = '#b9f6ff'; c.font = '800 44px "Segoe UI", Arial';
+    c.fillText('🎤 GIFT DISCO LIVE 🪩', W / 2, 352);
+  } else if (starName) {
+    c.fillStyle = '#ffb300'; c.font = '900 68px "Segoe UI", Arial';
+    c.shadowColor = '#ff6f00'; c.shadowBlur = 30;
+    c.fillText('🌟 STAR OF THE CLUB 🌟', W / 2, 140);
+    c.fillStyle = '#ffffff'; c.font = '900 92px "Segoe UI", Arial';
+    c.shadowColor = '#00c8ff'; c.shadowBlur = 38;
+    c.fillText(fitText(c, starName, W - 120), W / 2, 272);
+    c.shadowBlur = 0; c.fillStyle = '#b9f6ff'; c.font = '800 42px "Segoe UI", Arial';
+    c.fillText('من سيصبح الـ SUPERSTAR ويمسك المايك؟ 🎤', W / 2, 356);
+  } else {
+    c.font = '900 108px "Segoe UI", Arial';
+    const tg = c.createLinearGradient(0, 90, 0, 300);
+    tg.addColorStop(0, '#fff59d'); tg.addColorStop(0.55, '#ff4081'); tg.addColorStop(1, '#d500f9');
+    c.fillStyle = tg; c.shadowColor = '#d500f9'; c.shadowBlur = 42;
+    c.fillText('GIFT DISCO', W / 2, 205);
+    c.fillStyle = '#69f0ff'; c.shadowColor = '#00c8ff';
+    c.fillText('LIVE 🪩', W / 2, 330);
+    c.shadowBlur = 0; c.fillStyle = '#ffffff'; c.font = '800 40px "Segoe UI", Arial';
+    c.fillText('Your Gifts. Your Avatar. Your Stage.', W / 2, 408);
+  }
+  screenTex.needsUpdate = true;
 }
-candyTree(-8.2, -3.5, 0xff6b9d, 1.25); candyTree(8.2, -3.5, 0x4cc9f0, 1.25);
-candyTree(-7.4, 2.2, 0x95d96b, 0.95); candyTree(7.4, 2.2, 0xffd93d, 0.95);
-candyTree(-10.5, -7, 0xc39bff, 1.5); candyTree(10.5, -7, 0xff8fab, 1.5);
+function fitText(c, text, maxW) {
+  let s = String(text);
+  while (s.length > 3 && c.measureText(s).width > maxW) s = s.slice(0, -1);
+  return s === String(text) ? s : s + '…';
+}
+drawScreen(null, 0, 0);
 
-const balloons = [];
-[[-6.8, 6.4, -4, 0xff5252], [6.8, 7.0, -4.5, 0x40c4ff], [-8.6, 5.2, 0.5, 0xffd93d], [8.6, 5.6, 0.5, 0x69f0ae]]
-  .forEach(([x, y, z, c]) => {
-    const g = new THREE.Group();
-    g.add(ball(0.62, mat(c, { roughness: 0.25 }), 0, 0, 0, 1, 1.18, 1));
-    const knot = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 10), mat(c));
-    knot.position.y = -0.8; knot.rotation.x = Math.PI; g.add(knot);
-    const string = cyl(0.015, 0.015, 1.7, MATS.white, 0, -1.7, 0, 6);
-    string.castShadow = false; g.add(string);
-    g.position.set(x, y, z);
-    scene.add(g); balloons.push({ g, baseY: y, phase: Math.random() * 6 });
+// ---------- ميكروفون المسرح على حامل ----------
+const micStand = new THREE.Group();
+micStand.position.set(0, STAGE_Y, STAGE_Z + 0.55);
+const micBase = cyl(0.34, 0.42, 0.09, mat(0x222233, { metalness: 0.7, roughness: 0.3 }), 0, 0.05, 0);
+const micPole = cyl(0.035, 0.035, 1.5, mat(0xb0bec5, { metalness: 0.85, roughness: 0.25 }), 0, 0.8, 0, 10);
+const micHeadGroup = new THREE.Group();
+micHeadGroup.position.set(0, 1.62, 0.1); micHeadGroup.rotation.x = 0.5;
+const micBody = cyl(0.075, 0.09, 0.42, mat(0x1a1a2e, { metalness: 0.6, roughness: 0.35 }), 0, 0, 0, 12);
+const micGrille = ball(0.16, mat(0xffd54f, { metalness: 0.85, roughness: 0.28, emissive: 0x664d00 }), 0, 0.3, 0);
+const micRing = mesh(new THREE.TorusGeometry(0.13, 0.028, 8, 20), glowMat(0xff2e93, 1.4), 0, 0.16, 0);
+micRing.rotation.x = Math.PI / 2;
+micHeadGroup.add(micBody, micGrille, micRing);
+micStand.add(micBase, micPole, micHeadGroup);
+club.add(micStand);
+
+// ---------- سماعات كبيرة جانبية ----------
+const speakerCones = [];
+function makeSpeakerStack(x) {
+  const g = new THREE.Group(); g.position.set(x, 0, STAGE_Z - 0.3);
+  const cabMat = mat(0x14101f, { roughness: 0.6 });
+  [[1.15, 2.3], [3.35, 2.1], [5.3, 1.8]].forEach(([y, h], i) => {
+    g.add(box(1.7, h, 1.25, cabMat, 0, y, 0));
+    const trim = box(1.74, 0.09, 1.29, glowMat(i % 2 ? 0x00e5ff : 0xff2e93, 1.2), 0, y + h / 2, 0);
+    trim.castShadow = false; g.add(trim);
+    const r = [0.62, 0.55, 0.44][i];
+    const cone = cyl(r, r * 0.45, 0.3, mat(0x2e2a3d, { roughness: 0.8 }), 0, y - 0.15, 0.62, 24);
+    cone.rotation.x = Math.PI / 2; g.add(cone); speakerCones.push(cone);
+    const dust = ball(r * 0.42, glowMat(i % 2 ? 0x00e5ff : 0xffd54f, 0.7), 0, y - 0.15, 0.78, 1, 1, 0.45);
+    g.add(dust); speakerCones.push(dust);
+    const tweet = ball(0.17, mat(0x90a4ae, { metalness: 0.8, roughness: 0.3 }), 0, y + h / 2 - 0.42, 0.64, 1, 1, 0.5);
+    g.add(tweet);
   });
-
-// أعلام مثلثة على الجانبين
-function bunting(x0, x1, y, z) {
-  const colors = [0xff5252, 0xffd93d, 0x69f0ae, 0x40c4ff, 0xff8fab];
-  const n = 9;
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1);
-    const x = x0 + (x1 - x0) * t;
-    const sag = Math.sin(t * Math.PI) * -0.85;
-    const shape = new THREE.Shape([new THREE.Vector2(-0.34, 0), new THREE.Vector2(0.34, 0), new THREE.Vector2(0, -0.72)]);
-    const flag = new THREE.Mesh(new THREE.ShapeGeometry(shape),
-      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide }));
-    flag.position.set(x, y + sag, z);
-    scene.add(flag);
-  }
-}
-bunting(-8.6, 8.6, 9.6, -6.5);
-
-// بوابة سرية
-const portal = new THREE.Group();
-const portalRing = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.16, 14, 48),
-  mat(0xb388ff, { emissive: 0x7c4dff, emissiveIntensity: 0.9 }));
-const portalCore = new THREE.Mesh(new THREE.CircleGeometry(1.12, 40),
-  new THREE.MeshBasicMaterial({ color: 0x9d7bff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-portal.add(portalRing, portalCore);
-portal.position.set(-6.9, 2.5, -5.6);
-scene.add(portal);
-const portal2 = portal.clone();
-portal2.position.set(6.9, 2.5, -5.6);
-scene.add(portal2);
-
-// قشر موز على الأرض
-function bananaPeel(x, z, rot) {
-  const g = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const peel = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.0, 8), MATS.yellow);
-    const a = (i / 4) * Math.PI * 2;
-    peel.position.set(Math.cos(a) * 0.28, 0.16, Math.sin(a) * 0.28);
-    peel.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
-    peel.castShadow = true;
-    g.add(peel);
-  }
-  g.add(ball(0.17, mat(0xfff3b0), 0, 0.12, 0));
-  g.position.set(x, -0.18, z); g.rotation.y = rot;
-  scene.add(g);
+  club.add(g);
   return g;
 }
-bananaPeel(-1.9, 2.3, 0.6); bananaPeel(2.1, 2.5, 2.2); bananaPeel(0.2, -3.2, 4.0);
+makeSpeakerStack(-5.85); makeSpeakerStack(5.85);
 
-// المطرقة الضخمة
-const hammerPivot = new THREE.Group();
-hammerPivot.position.set(5.7, 0, -1.7);
-const hammerArm = new THREE.Group();
-const hammerPole = cyl(0.17, 0.2, 5.6, MATS.wood, 0, 2.8, 0);
-const hammerHead = box(2.5, 1.5, 1.5, mat(0xff7043), 0, 5.9, 0);
-const hammerBand1 = box(2.56, 0.34, 1.56, MATS.gold, 0, 6.45, 0);
-const hammerBand2 = box(2.56, 0.34, 1.56, MATS.gold, 0, 5.35, 0);
-hammerArm.add(hammerPole, hammerHead, hammerBand1, hammerBand2);
-hammerPivot.add(hammerArm);
-hammerPivot.add(cyl(0.85, 1.05, 0.7, MATS.steel, 0, 0.15, 0));
-scene.add(hammerPivot);
-
-// دلو الماء المعلق
-const bucket = new THREE.Group();
-const bucketBody = cyl(0.78, 0.58, 1.05, mat(0x42a5f5, { metalness: 0.35, roughness: 0.35 }), 0, 0, 0, 26);
-const bucketWater = cyl(0.7, 0.7, 0.1, mat(0x81d4fa, { emissive: 0x29b6f6, emissiveIntensity: 0.5 }), 0, 0.5, 0, 26);
-const bucketHandle = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.05, 8, 28, Math.PI), MATS.steel);
-bucketHandle.position.y = 0.52;
-const bucketRope = cyl(0.03, 0.03, 6, MATS.wood, 0, 4.2, 0, 6);
-bucket.add(bucketBody, bucketWater, bucketHandle, bucketRope);
-bucket.position.set(-4.3, 8.6, -0.6); bucket.scale.setScalar(0.92);
-scene.add(bucket);
-
-// صندوق مفاجأة
-const giftBox = new THREE.Group();
-const giftBase = box(1.25, 1.05, 1.25, mat(0xd81b60), 0, 0.52, 0);
-const giftLid = box(1.4, 0.34, 1.4, mat(0xff4081), 0, 1.2, 0);
-const giftRibbonV = box(0.3, 1.42, 1.44, MATS.gold, 0, 0.72, 0);
-const giftRibbonH = box(1.44, 1.42, 0.3, MATS.gold, 0, 0.72, 0);
-const giftBow = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 10, 24), MATS.gold);
-giftBow.position.y = 1.55; giftBow.rotation.x = Math.PI / 2.4;
-giftBox.add(giftBase, giftLid, giftRibbonV, giftRibbonH, giftBow);
-giftBox.position.set(0, -6, 1.4);
-giftBox.visible = false;
-scene.add(giftBox);
-
-// ---------- فلفل 🌶️ ----------
-const pepper = new THREE.Group();
-const pepperBodyMat = mat(0xe53935, { roughness: 0.32 });
-let pepperBody, armL, armR, legL, legR, eyeL, eyeR, mouth, crown, browL, browR;
+// ---------- منطقة DJ (جناح المسرح الأيسر) ----------
+const djGroup = new THREE.Group();
+djGroup.position.set(-3.55, STAGE_Y, STAGE_Z - 0.75);
+club.add(djGroup);
 {
-  // جسم فلفل منحني بطريقة Lathe
-  const pts = [];
-  const profile = [[0.02, 0], [0.34, 0.12], [0.62, 0.5], [0.82, 1.05], [0.88, 1.6], [0.8, 2.15], [0.62, 2.55], [0.38, 2.78], [0.1, 2.88]];
-  profile.forEach(([x, y]) => pts.push(new THREE.Vector2(x, y)));
-  pepperBody = shadowed(new THREE.Mesh(new THREE.LatheGeometry(pts, 36), pepperBodyMat));
-  pepperBody.position.y = 0.55;
-  pepper.add(pepperBody);
-  // بطن فاتح + لمعة
-  const belly = ball(0.62, mat(0xff8a75, { roughness: 0.4 }), 0, 1.65, 0.42, 0.95, 1.25, 0.62);
-  pepper.add(belly);
-  const shine = ball(0.16, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), -0.42, 2.75, 0.62, 0.7, 1.5, 0.4);
-  shine.rotation.z = 0.5; pepper.add(shine);
-  // ساق خضراء وورقة
-  const stem = cyl(0.13, 0.2, 0.62, MATS.green, 0.08, 3.62, 0);
-  stem.rotation.z = -0.28; pepper.add(stem);
-  const calyx = cyl(0.52, 0.72, 0.34, MATS.darkGreen, 0, 3.36, 0, 9);
-  pepper.add(calyx);
-  const leaf = ball(0.42, MATS.green, 0.55, 3.72, 0, 1.25, 0.28, 0.7);
-  leaf.rotation.z = -0.45; pepper.add(leaf);
-  // عيون
-  function eye(x) {
-    const g = new THREE.Group();
-    g.add(ball(0.21, MATS.white, 0, 0, 0, 1, 1.22, 0.72));
-    g.add(ball(0.105, MATS.black, 0, 0.02, 0.14));
-    const hl = ball(0.04, new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.045, 0.09, 0.22);
-    hl.castShadow = false; g.add(hl);
-    g.position.set(x, 2.62, 0.72);
-    pepper.add(g);
-    return g;
+  const table = box(2.3, 0.95, 0.95, mat(0x1a0b33, { roughness: 0.35, metalness: 0.3 }), 0, 0.48, 0.35);
+  const tableGlow = box(2.34, 0.1, 0.99, glowMat(0x00e5ff, 1.3), 0, 0.98, 0.35);
+  tableGlow.castShadow = false;
+  const deckMat = mat(0x11111e, { metalness: 0.6, roughness: 0.35 });
+  djGroup.add(table, tableGlow);
+  [-0.62, 0.62].forEach(x => {
+    djGroup.add(box(0.85, 0.12, 0.7, deckMat, x, 1.08, 0.35));
+    const platter = cyl(0.3, 0.3, 0.05, mat(0x263238, { metalness: 0.7, roughness: 0.3 }), x, 1.17, 0.35, 28);
+    djGroup.add(platter); djGroup.userData['platter' + x] = platter;
+    const label = cyl(0.11, 0.11, 0.06, glowMat(x < 0 ? 0xff2e93 : 0xffe082, 0.9), x, 1.18, 0.35, 20);
+    djGroup.add(label);
+  });
+  // ميكسر بأزرار مضيئة + لابتوب
+  djGroup.add(box(0.5, 0.1, 0.6, deckMat, 0, 1.07, 0.35));
+  for (let i = 0; i < 8; i++) {
+    const b = box(0.07, 0.04, 0.07, glowMat([0xff2e93, 0x00e5ff, 0x69f0ae, 0xffe082][i % 4], 1.5),
+      -0.16 + (i % 4) * 0.11, 1.14, 0.22 + Math.floor(i / 4) * 0.24);
+    b.castShadow = false; djGroup.add(b);
   }
-  eyeL = eye(-0.3); eyeR = eye(0.3);
-  browL = box(0.34, 0.09, 0.08, MATS.black, -0.3, 3.02, 0.74);
-  browR = box(0.34, 0.09, 0.08, MATS.black, 0.3, 3.02, 0.74);
-  browL.rotation.z = 0.18; browR.rotation.z = -0.18;
-  pepper.add(browL, browR);
-  // أنف وخدود وفم مبتسم
-  pepper.add(ball(0.11, mat(0xc62828), 0, 2.38, 0.86));
-  pepper.add(ball(0.17, mat(0xff9e9e, { roughness: 0.9 }), -0.52, 2.28, 0.66, 1, 0.72, 0.45));
-  pepper.add(ball(0.17, mat(0xff9e9e, { roughness: 0.9 }), 0.52, 2.28, 0.66, 1, 0.72, 0.45));
-  mouth = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.065, 10, 28, Math.PI), mat(0x6d1b1b));
-  mouth.position.set(0, 2.22, 0.8); mouth.rotation.z = Math.PI;
-  pepper.add(mouth);
-  const tongue = ball(0.13, mat(0xff6b9d), 0, 2.02, 0.78, 1.15, 0.55, 0.5);
-  pepper.add(tongue);
-  // ذراعان
-  function arm(side) {
-    const g = new THREE.Group();
-    const a = cyl(0.11, 0.13, 0.95, pepperBodyMat, side * 0.32, -0.42, 0);
-    a.rotation.z = side * 0.55;
-    const hand = ball(0.21, MATS.white, side * 0.62, -0.82, 0);
-    g.add(a, hand);
-    g.position.set(side * 0.78, 2.35, 0);
-    pepper.add(g);
-    return g;
-  }
-  armL = arm(-1); armR = arm(1);
-  // ساقان وحذاء
-  function leg(side) {
-    const g = new THREE.Group();
-    g.add(cyl(0.13, 0.15, 0.55, pepperBodyMat, 0, -0.28, 0));
-    const shoe = ball(0.27, mat(0x283593, { roughness: 0.35 }), 0, -0.58, 0.13, 1, 0.62, 1.45);
-    const sole = box(0.5, 0.12, 0.82, MATS.white, 0, -0.72, 0.14);
-    g.add(shoe, sole);
-    g.position.set(side * 0.34, 0.78, 0);
-    pepper.add(g);
-    return g;
-  }
-  legL = leg(-1); legR = leg(1);
-  // تاج الملك
-  crown = new THREE.Group();
-  const band = cyl(0.52, 0.56, 0.34, MATS.gold, 0, 0, 0, 24);
-  crown.add(band);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 8), MATS.gold);
-    spike.position.set(Math.cos(a) * 0.48, 0.36, Math.sin(a) * 0.48);
-    spike.castShadow = true;
-    crown.add(spike);
-    crown.add(ball(0.09, mat([0xff1744, 0x00e5ff, 0x69f0ae][i % 3], { emissive: 0x333333 }),
-      Math.cos(a) * 0.55, 0, Math.sin(a) * 0.55));
-  }
-  crown.position.set(0, 3.62, 0);
-  crown.rotation.z = 0.1;
-  crown.visible = false;
-  pepper.add(crown);
+  const laptopBase = box(0.62, 0.04, 0.44, mat(0x37474f, { metalness: 0.7, roughness: 0.3 }), 0, 1.05, -0.05);
+  const laptopScreen = box(0.62, 0.44, 0.03, basicMat(0x69f0ff), 0, 1.28, -0.27);
+  laptopScreen.rotation.x = -0.28; laptopScreen.castShadow = false;
+  djGroup.add(laptopBase, laptopScreen);
+  const djSign = box(1.5, 0.34, 0.06, glowMat(0xd500f9, 1.1), 0, 0.55, 0.85);
+  djSign.castShadow = false; djGroup.add(djSign);
 }
-pepper.position.set(0, 0, 0.6);
-scene.add(pepper);
-
-// ---------- أبو كرش 👹 ----------
-const boss = new THREE.Group();
-let bossArmL, bossArmR, bossHead, bossBelly, bossMouth, bossBrowL, bossBrowR;
+// DJ بسيط يتحرك خلف الطاولة
+const dj = new THREE.Group();
+dj.position.set(0, 0, -0.55);
+djGroup.add(dj);
+const djParts = {};
 {
-  const skin = mat(0x26a69a, { roughness: 0.5 });
-  const skinDark = mat(0x17877d);
-  bossBelly = ball(1.85, skin, 0, 2.5, 0, 1.12, 1.05, 0.95);
-  boss.add(bossBelly);
-  boss.add(ball(1.35, mat(0xb2dfdb), 0, 2.25, 1.05, 1, 1.05, 0.55)); // كرش فاتح
-  boss.add(ball(0.16, skinDark, 0, 2.1, 1.78)); // سرّة
-  // حزام
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.2, 12, 48), mat(0x5d4037));
-  belt.rotation.x = Math.PI / 2; belt.position.y = 1.55; belt.scale.set(1.05, 0.92, 1);
-  belt.castShadow = true; boss.add(belt);
-  boss.add(box(0.62, 0.5, 0.18, MATS.gold, 0, 1.55, 1.86));
-  // رأس
-  bossHead = new THREE.Group();
-  bossHead.add(ball(1.12, skin, 0, 0, 0, 1.08, 0.95, 0.95));
-  bossHead.add(ball(0.42, skinDark, 0, -0.32, 0.92, 1.25, 0.72, 0.8)); // خطم
-  bossHead.add(ball(0.14, mat(0x0d4f47), -0.2, -0.18, 1.32));
-  bossHead.add(ball(0.14, mat(0x0d4f47), 0.2, -0.18, 1.32));
-  // عيون غاضبة
-  [-0.42, 0.42].forEach(x => {
-    bossHead.add(ball(0.27, MATS.white, x, 0.38, 0.88, 1, 1.1, 0.7));
-    bossHead.add(ball(0.13, mat(0xd50000), x, 0.36, 1.08));
-    bossHead.add(ball(0.06, MATS.black, x, 0.36, 1.18));
+  const skin = mat(0x8d5524), shirt = mat(0x11111e), accent = glowMat(0x00e5ff, 1.2);
+  const torso = cyl(0.34, 0.44, 0.85, shirt, 0, 1.15, 0, 16);
+  const stripe = box(0.5, 0.12, 0.05, accent, 0, 1.28, 0.4); stripe.castShadow = false;
+  const head = ball(0.36, skin, 0, 1.95, 0);
+  const capTop = ball(0.38, mat(0xff2e93), 0, 2.08, -0.03, 1, 0.62, 1);
+  const capBrim = cyl(0.34, 0.38, 0.05, mat(0xff2e93), 0, 2.12, -0.38, 16); // كاب مقلوب
+  const shades = box(0.52, 0.15, 0.08, mat(0x0a0a14, { metalness: 0.7, roughness: 0.2 }), 0, 2.0, 0.31);
+  const smile = mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 16, Math.PI), mat(0xffffff), 0, 1.82, 0.33);
+  smile.rotation.z = Math.PI;
+  // سماعات رأس
+  const band = mesh(new THREE.TorusGeometry(0.4, 0.045, 8, 24, Math.PI), mat(0x222233), 0, 2.02, 0);
+  const cupL = cyl(0.15, 0.15, 0.12, glowMat(0xffd54f, 0.8), -0.4, 1.98, 0, 14); cupL.rotation.z = Math.PI / 2;
+  const cupR = cupL.clone(); cupR.position.x = 0.4;
+  dj.add(torso, stripe, head, capTop, capBrim, shades, smile, band, cupL, cupR);
+  djParts.head = head;
+  [-1, 1].forEach(s => {
+    const arm = new THREE.Group(); arm.position.set(s * 0.42, 1.48, 0);
+    const upper = cyl(0.11, 0.09, 0.62, shirt, 0, -0.3, 0, 10);
+    const hand = ball(0.13, skin, 0, -0.66, 0);
+    arm.add(upper, hand); dj.add(arm);
+    djParts[s < 0 ? 'armL' : 'armR'] = arm;
   });
-  bossBrowL = box(0.62, 0.16, 0.12, MATS.black, -0.42, 0.78, 0.95);
-  bossBrowR = box(0.62, 0.16, 0.12, MATS.black, 0.42, 0.78, 0.95);
-  bossBrowL.rotation.z = -0.5; bossBrowR.rotation.z = 0.5;
-  bossHead.add(bossBrowL, bossBrowR);
-  // فم وأنياب
-  bossMouth = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 10, 28, Math.PI), mat(0x4a1414));
-  bossMouth.position.set(0, -0.52, 1.12); bossMouth.rotation.z = Math.PI;
-  bossHead.add(bossMouth);
-  [-0.34, -0.12, 0.12, 0.34].forEach((x, i) => {
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.09, i % 2 ? 0.3 : 0.42, 8), MATS.white);
-    tooth.position.set(x, -0.78, 1.14); tooth.rotation.x = Math.PI;
-    bossHead.add(tooth);
-  });
-  // قرون وأذنان
-  [-1, 1].forEach(side => {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.05, 12), mat(0xffe0b2));
-    horn.position.set(side * 0.92, 0.92, 0); horn.rotation.z = -side * 0.55;
-    horn.castShadow = true; bossHead.add(horn);
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 10), skinDark);
-    ear.position.set(side * 1.28, 0.15, 0); ear.rotation.z = -side * 1.35;
-    ear.castShadow = true; bossHead.add(ear);
-  });
-  // شعر خفيف مضحك
-  for (let i = -1; i <= 1; i++) {
-    const hair = cyl(0.045, 0.06, 0.55, MATS.black, i * 0.22, 1.2, 0, 6);
-    hair.rotation.z = i * 0.35;
-    bossHead.add(hair);
-  }
-  bossHead.position.set(0, 5.05, 0.25);
-  boss.add(bossHead);
-  // ذراعان ضخمتان
-  function bossArm(side) {
-    const g = new THREE.Group();
-    const a = cyl(0.42, 0.52, 2.5, skin, side * 0.55, -1.15, 0);
-    a.rotation.z = side * 0.42;
-    g.add(a);
-    g.add(ball(0.62, skinDark, side * 1.12, -2.35, 0.15));
-    [-0.3, 0, 0.3].forEach(dx => g.add(ball(0.2, skinDark, side * 1.12 + dx, -2.85, 0.35)));
-    g.position.set(side * 1.95, 4.05, 0);
-    boss.add(g);
-    return g;
-  }
-  bossArmL = bossArm(-1); bossArmR = bossArm(1);
-  // قدمان
-  [-0.95, 0.95].forEach(x => {
-    boss.add(cyl(0.5, 0.58, 0.9, skinDark, x, 0.75, 0));
-    boss.add(ball(0.68, mat(0x4e342e), x, 0.32, 0.35, 1, 0.55, 1.4));
-  });
-  // قلادة عظمة
-  const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 8, 32), mat(0x5d4037));
-  necklace.position.set(0, 4.35, 0.85); necklace.rotation.x = 0.5;
-  boss.add(necklace);
-  boss.add(ball(0.2, MATS.white, 0, 3.75, 1.55));
 }
-boss.position.set(3.1, -9, -2.6);
-boss.scale.setScalar(0.92);
-boss.visible = false;
-scene.add(boss);
 
-// ---------- الجسيمات (كونفيتي/شرر/رشّات) ----------
-const MAX_PARTICLES = 1600;
-const pGeo = new THREE.BufferGeometry();
+// ---------- كرة الديسكو ----------
+const discoBallGroup = new THREE.Group();
+discoBallGroup.position.set(0, 8.6, -1.2);
+club.add(discoBallGroup);
+{
+  const rod = cyl(0.03, 0.03, 2.4, mat(0x90a4ae, { metalness: 0.8 }), 0, 1.9, 0, 8);
+  rod.castShadow = false; discoBallGroup.add(rod);
+  // خامة مرايا مربعة مرسومة على canvas
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const shades = ['#eceff1', '#b0bec5', '#ffffff', '#90a4ae', '#ffe082', '#f8bbd0', '#b9f6ff'];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    g.fillStyle = shades[(x * 7 + y * 13) % shades.length];
+    g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.95, LITE ? 20 : 36, LITE ? 14 : 26),
+    new THREE.MeshStandardMaterial({ map: tex, metalness: 0.85, roughness: 0.22, emissive: 0x333344, emissiveIntensity: 0.5 }));
+  ballMesh.castShadow = false;
+  discoBallGroup.add(ballMesh);
+  discoBallGroup.userData.ball = ballMesh;
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.35, 20, 14),
+    basicMat(0xff9ecb, { transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }));
+  discoBallGroup.add(glow);
+}
+const discoLight = new THREE.PointLight(0xff9ecb, 70, 30);
+discoLight.position.copy(discoBallGroup.position);
+scene.add(discoLight);
+
+// ---------- تراس + moving heads + ليزر ----------
+const truss = box(11.5, 0.22, 0.22, mat(0x263238, { metalness: 0.7, roughness: 0.35 }), 0, 9.6, -4.6);
+club.add(truss);
+[-5.5, 5.5].forEach(x => club.add(cyl(0.09, 0.09, 9.6, mat(0x263238, { metalness: 0.7 }), x, 4.8, -4.6, 10)));
+
+const beamGeo = new THREE.ConeGeometry(1.15, 11, 20, 1, true);
+beamGeo.translate(0, -5.5, 0); // القمة عند نقطة التعليق
+function makeBeam(color, opacity = 0.13) {
+  const m = new THREE.Mesh(beamGeo, basicMat(color, {
+    transparent: true, opacity, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide, fog: false,
+  }));
+  m.castShadow = false; m.receiveShadow = false;
+  return m;
+}
+const movingHeads = [];
+[-4.4, -2.2, 0, 2.2, 4.4].forEach((x, i) => {
+  const pivot = new THREE.Group(); pivot.position.set(x, 9.45, -4.6);
+  const yoke = box(0.34, 0.42, 0.34, mat(0x14101f, { metalness: 0.5 }), 0, -0.1, 0);
+  const lensColor = [0xff2e93, 0x00c8ff, 0xffe082, 0x69f0ae, 0xd500f9][i];
+  const lens = ball(0.15, glowMat(lensColor, 2), 0, -0.34, 0.1);
+  lens.castShadow = false;
+  const beam = makeBeam(lensColor, LITE ? 0.1 : 0.14);
+  beam.position.y = -0.34;
+  pivot.add(yoke, lens, beam);
+  club.add(pivot);
+  movingHeads.push({ pivot, beam, phase: i * 1.35, speed: 0.55 + i * 0.09 });
+});
+// كشافا إضاءة حقيقيان فقط للأداء (الباقي أشعة مرئية)
+const realSpots = [0xff2e93, 0x00c8ff].map((c, i) => {
+  const s = new THREE.SpotLight(c, 320, 42, 0.42, 0.6, 1.5);
+  s.position.set(i ? 4.4 : -4.4, 9.4, -4.6);
+  scene.add(s, s.target);
+  return s;
+});
+
+// ليزر: أسطوانات رفيعة مضيئة دوّارة من الزوايا العلوية
+const lasers = [];
+[[-6.6, 8.8, -8.6, 0x00ff88], [6.6, 8.8, -8.6, 0xff2e63], [-6.6, 8.8, 5.8, 0x00e5ff], [6.6, 8.8, 5.8, 0xd500f9]]
+  .forEach(([x, y, z, c], i) => {
+    if (LITE && i >= 2) return;
+    const pivot = new THREE.Group(); pivot.position.set(x, y, z);
+    const emitter = box(0.3, 0.3, 0.3, mat(0x14101f), 0, 0, 0);
+    pivot.add(emitter);
+    for (let k = 0; k < 3; k++) {
+      const geo = new THREE.CylinderGeometry(0.016, 0.016, 17, 5);
+      geo.translate(0, -8.5, 0);
+      const ray = new THREE.Mesh(geo, basicMat(c, {
+        transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+      }));
+      ray.rotation.z = (k - 1) * 0.16;
+      ray.castShadow = false;
+      pivot.add(ray);
+    }
+    club.add(pivot);
+    lasers.push({ pivot, phase: i * 1.7, dir: x < 0 ? 1 : -1 });
+  });
+
+// ---------- دخان خفيف ----------
+function radialTexture(inner = 'rgba(255,255,255,0.85)') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, inner); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const smokeTex = radialTexture('rgba(220,200,255,0.55)');
+const smokes = [];
+for (let i = 0; i < (LITE ? 7 : 14); i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: smokeTex, transparent: true, opacity: 0.1 + Math.random() * 0.09, depthWrite: false,
+  }));
+  const s = 4.5 + Math.random() * 4;
+  sp.scale.set(s, s * 0.55, 1);
+  sp.position.set((Math.random() - 0.5) * 11, 0.5 + Math.random() * 1.6, -5 + Math.random() * 10);
+  club.add(sp);
+  smokes.push({ sp, vx: (Math.random() - 0.5) * 0.22, phase: Math.random() * 6.28 });
+}
+
+// ---------- كونفيتي (Points pool) ----------
+const MAX_PARTICLES = LITE ? 500 : 1100;
 const pPos = new Float32Array(MAX_PARTICLES * 3);
 const pCol = new Float32Array(MAX_PARTICLES * 3);
-const particles = [];
-for (let i = 0; i < MAX_PARTICLES; i++) { pPos[i * 3 + 1] = -50; particles.push(null); }
+const particles = new Array(MAX_PARTICLES).fill(null);
+let pCursor = 0;
+for (let i = 0; i < MAX_PARTICLES; i++) pPos[i * 3 + 1] = -60;
+const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
 pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
 const points = new THREE.Points(pGeo, new THREE.PointsMaterial({
@@ -492,366 +487,1234 @@ const points = new THREE.Points(pGeo, new THREE.PointsMaterial({
 }));
 points.frustumCulled = false;
 scene.add(points);
-let pCursor = 0;
+const CONFETTI = [0xff2e93, 0x00c8ff, 0xffe082, 0x69f0ae, 0xd500f9, 0xff7b39, 0xffffff];
 const tmpColor = new THREE.Color();
-function burst(x, y, z, count, colors, speed = 5, up = 4, life = 1.4, gravity = -7) {
+function burst(x, y, z, count = 60, colors = CONFETTI, speed = 3.6, up = 4.2, life = 1.6) {
   for (let n = 0; n < count; n++) {
     const i = pCursor; pCursor = (pCursor + 1) % MAX_PARTICLES;
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * speed;
+    const a = Math.random() * Math.PI * 2, r = Math.random() * speed;
     particles[i] = {
-      x, y, z,
-      vx: Math.cos(a) * r, vy: up * (0.4 + Math.random()), vz: Math.sin(a) * r * 0.7,
-      life: life * (0.6 + Math.random() * 0.8), age: 0, gravity,
+      x, y, z, vx: Math.cos(a) * r, vy: up * (0.45 + Math.random()),
+      vz: Math.sin(a) * r * 0.7, life: life * (0.6 + Math.random() * 0.8), age: 0,
+      flutter: Math.random() * 6.28,
     };
     tmpColor.set(colors[Math.floor(Math.random() * colors.length)]);
     pCol[i * 3] = tmpColor.r; pCol[i * 3 + 1] = tmpColor.g; pCol[i * 3 + 2] = tmpColor.b;
   }
   pGeo.attributes.color.needsUpdate = true;
 }
-const CONFETTI = [0xff5252, 0xffd93d, 0x69f0ae, 0x40c4ff, 0xff8fab, 0xb388ff];
-function updateParticles(dt) {
+function updateParticles(dt, t) {
   for (let i = 0; i < MAX_PARTICLES; i++) {
     const p = particles[i];
     if (!p) continue;
     p.age += dt;
-    if (p.age >= p.life) { particles[i] = null; pPos[i * 3 + 1] = -50; continue; }
-    p.vy += p.gravity * dt;
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.y < -0.1) { p.y = -0.1; p.vy *= -0.35; p.vx *= 0.8; }
+    if (p.age >= p.life) { particles[i] = null; pPos[i * 3 + 1] = -60; continue; }
+    p.vy -= 6.5 * dt;
+    p.vx *= (1 - 1.4 * dt); p.vz *= (1 - 1.4 * dt);
+    p.x += (p.vx + Math.sin(t * 9 + p.flutter) * 0.55) * dt;
+    p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.y < 0.08) { p.y = 0.08; p.vy = 0; }
     pPos[i * 3] = p.x; pPos[i * 3 + 1] = p.y; pPos[i * 3 + 2] = p.z;
   }
   pGeo.attributes.position.needsUpdate = true;
 }
 
-// قلوب طافية
-const hearts = [];
-{
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.32);
-  s.bezierCurveTo(0, 0.52, -0.42, 0.52, -0.42, 0.24);
-  s.bezierCurveTo(-0.42, 0.02, 0, -0.18, 0, -0.42);
-  s.bezierCurveTo(0, -0.18, 0.42, 0.02, 0.42, 0.24);
-  s.bezierCurveTo(0.42, 0.52, 0, 0.52, 0, 0.32);
-  const heartGeo = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04 });
-  for (let i = 0; i < 26; i++) {
-    const h = new THREE.Mesh(heartGeo, mat(0xff4081, { emissive: 0x880e4f, emissiveIntensity: 0.55 }));
-    h.visible = false;
-    scene.add(h);
-    hearts.push({ mesh: h, age: 0, life: 0, vx: 0 });
-  }
+// ---------- أشعة spotlight على الشخصيات (pool) ----------
+const spotBeams = [];
+for (let i = 0; i < 4; i++) {
+  const beam = makeBeam(0xffe082, 0.2);
+  beam.visible = false;
+  scene.add(beam);
+  spotBeams.push({ beam, until: 0, entity: null });
 }
-function spawnHearts(x, y, z, n = 10) {
-  let spawned = 0;
-  for (const h of hearts) {
-    if (spawned >= n) break;
-    if (h.life > 0) continue;
-    h.life = 1.8 + Math.random(); h.age = 0;
-    h.vx = (Math.random() - 0.5) * 1.4;
-    h.mesh.position.set(x + (Math.random() - 0.5) * 3.0, y + Math.random() * 0.8, z + 0.9);
-    h.baseScale = 0.42 + Math.random() * 0.34; h.mesh.scale.setScalar(h.baseScale);
-    h.mesh.visible = true;
-    spawned++;
+function spotlightOn(entity, seconds = 3, color = 0xffe082) {
+  const slot = spotBeams.find(s => performance.now() > s.until) || spotBeams[0];
+  slot.entity = entity;
+  slot.until = performance.now() + seconds * 1000;
+  slot.beam.material.color.set(color);
+  slot.beam.visible = true;
+}
+
+// ---------- نوتات موسيقية تطفو من النجم ----------
+function noteTexture(sym, color) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d');
+  g.font = '900 72px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = color; g.shadowBlur = 14; g.fillStyle = color;
+  g.fillText(sym, 48, 52);
+  return new THREE.CanvasTexture(c);
+}
+const noteTexs = [noteTexture('♪', '#ffe082'), noteTexture('♫', '#69f0ff'), noteTexture('♥', '#ff5c8a')];
+const notes = [];
+for (let i = 0; i < 16; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: noteTexs[i % 3], transparent: true, opacity: 0, depthWrite: false,
+  }));
+  sp.scale.set(0.55, 0.55, 1); sp.visible = false;
+  scene.add(sp);
+  notes.push({ sp, age: 99, life: 2.2, vx: 0 });
+}
+let noteCursor = 0;
+function spawnNote(x, y, z) {
+  const n = notes[noteCursor]; noteCursor = (noteCursor + 1) % notes.length;
+  n.sp.position.set(x + (Math.random() - 0.5) * 0.7, y, z + 0.3);
+  n.sp.visible = true; n.age = 0; n.vx = (Math.random() - 0.5) * 0.5;
+}
+function updateNotes(dt, t) {
+  for (const n of notes) {
+    if (n.age >= n.life) { n.sp.visible = false; continue; }
+    n.age += dt;
+    n.sp.position.y += dt * 0.95;
+    n.sp.position.x += (n.vx + Math.sin(t * 3 + n.vx * 8) * 0.25) * dt;
+    n.sp.material.opacity = Math.sin(Math.min(1, n.age / n.life) * Math.PI) * 0.95;
   }
 }
 
-// صواريخ
-const rockets = [];
-function launchRocket(x) {
-  const g = new THREE.Group();
-  g.add(cyl(0.17, 0.2, 0.95, mat(0xef5350), 0, 0, 0, 14));
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.48, 14), MATS.gold);
-  tip.position.y = 0.72; tip.castShadow = true; g.add(tip);
-  for (let i = 0; i < 3; i++) {
-    const fin = box(0.05, 0.34, 0.22, mat(0x42a5f5), 0, -0.42, 0);
-    const a = (i / 3) * Math.PI * 2;
-    fin.position.set(Math.cos(a) * 0.22, -0.42, Math.sin(a) * 0.22);
-    fin.rotation.y = -a;
-    g.add(fin);
-  }
-  g.position.set(x, 0.2, -1.5);
-  scene.add(g);
-  rockets.push({ g, vy: 6.5, age: 0 });
-}
-function updateRockets(dt) {
-  for (let i = rockets.length - 1; i >= 0; i--) {
-    const r = rockets[i];
-    r.age += dt;
-    r.vy += 7 * dt;
-    r.g.position.y += r.vy * dt;
-    r.g.rotation.z = Math.sin(r.age * 9) * 0.08;
-    burst(r.g.position.x, r.g.position.y - 0.7, r.g.position.z, 2, [0xffab40, 0xffe082, 0xff7043], 0.7, -1.5, 0.55, 1);
-    if (r.g.position.y > 11.5) {
-      burst(r.g.position.x, r.g.position.y, r.g.position.z, 130, CONFETTI, 5.5, 1.6, 1.9, -4.5);
-      audio.play('rocket');
-      scene.remove(r.g);
-      rockets.splice(i, 1);
+// ---------- 20 تصميم شخصية متنوع حسب avatarId ----------
+// bodyW/bodyH: عرض/طول الجسم، head: حجم الرأس، limb: طول الأطراف
+const SKINS = [0xffd9b3, 0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffe0bd];
+const AVATARS = [
+  // 0 قصير ضخم
+  { skin: 0, shirt: 0xff5252, pants: 0x37474f, hair: 0x263238, hairStyle: 'flat', bodyW: 0.62, bodyH: 0.72, head: 0.4, limb: 0.5, acc: 'none' },
+  // 1 طويل نحيف
+  { skin: 1, shirt: 0x40c4ff, pants: 0x1a237e, hair: 0x4e2600, hairStyle: 'spiky', bodyW: 0.34, bodyH: 1.15, head: 0.34, limb: 0.85, acc: 'none' },
+  // 2 رأس كبير جسم صغير
+  { skin: 5, shirt: 0xffd93d, pants: 0xff6f00, hair: 0x6a1b9a, hairStyle: 'tuft', bodyW: 0.36, bodyH: 0.55, head: 0.58, limb: 0.42, acc: 'none' },
+  // 3 نظارة ضخمة
+  { skin: 2, shirt: 0x69f0ae, pants: 0x004d40, hair: 0x212121, hairStyle: 'flat', bodyW: 0.44, bodyH: 0.85, head: 0.42, limb: 0.62, acc: 'bigglasses' },
+  // 4 شعر أفرو ملون
+  { skin: 4, shirt: 0xff2e93, pants: 0x4a148c, hair: 0xd500f9, hairStyle: 'afro', bodyW: 0.46, bodyH: 0.88, head: 0.4, limb: 0.66, acc: 'none' },
+  // 5 موهوك
+  { skin: 3, shirt: 0x212121, pants: 0xb71c1c, hair: 0x00e5ff, hairStyle: 'mohawk', bodyW: 0.44, bodyH: 0.9, head: 0.38, limb: 0.68, acc: 'none' },
+  // 6 شعر طويل + فستان
+  { skin: 0, shirt: 0xff5c8a, pants: 0xff5c8a, hair: 0x3e2723, hairStyle: 'long', bodyW: 0.42, bodyH: 0.85, head: 0.39, limb: 0.64, acc: 'bow', dress: true },
+  // 7 رياضي بعضلات
+  { skin: 3, shirt: 0xffffff, pants: 0xd50000, hair: 0x212121, hairStyle: 'flat', bodyW: 0.6, bodyH: 0.95, head: 0.37, limb: 0.7, acc: 'headband', buff: true },
+  // 8 قبعة كاوبوي
+  { skin: 2, shirt: 0x8d5a2b, pants: 0x3e2723, hair: 0x212121, hairStyle: 'none', bodyW: 0.47, bodyH: 0.88, head: 0.4, limb: 0.64, acc: 'cowboy' },
+  // 9 روبوت معدني
+  { skin: 0xb0bec5, shirt: 0x78909c, pants: 0x546e7a, hair: 0x00e5ff, hairStyle: 'antenna', bodyW: 0.5, bodyH: 0.9, head: 0.42, limb: 0.64, acc: 'visor', robot: true },
+  // 10 أطراف قصيرة كروي
+  { skin: 1, shirt: 0xff9800, pants: 0x6a1b9a, hair: 0xffe082, hairStyle: 'tuft', bodyW: 0.58, bodyH: 0.78, head: 0.44, limb: 0.36, acc: 'none' },
+  // 11 بدلة أنيقة + نظارة شمسية
+  { skin: 2, shirt: 0x1a1a2e, pants: 0x1a1a2e, hair: 0x212121, hairStyle: 'slick', bodyW: 0.46, bodyH: 0.98, head: 0.38, limb: 0.7, acc: 'sunglasses', suit: true },
+  // 12 كعكة شعر + فستان بنفسجي
+  { skin: 4, shirt: 0x7b1fa2, pants: 0x7b1fa2, hair: 0x12041f, hairStyle: 'bun', bodyW: 0.44, bodyH: 0.9, head: 0.39, limb: 0.66, acc: 'earrings', dress: true },
+  // 13 كاب + سماعات
+  { skin: 3, shirt: 0x00bfa5, pants: 0x263238, hair: 0x212121, hairStyle: 'none', bodyW: 0.45, bodyH: 0.88, head: 0.4, limb: 0.65, acc: 'capphones' },
+  // 14 شعر وردي ذيل حصان
+  { skin: 5, shirt: 0xffffff, pants: 0xff2e93, hair: 0xff5c8a, hairStyle: 'ponytail', bodyW: 0.4, bodyH: 0.86, head: 0.4, limb: 0.64, acc: 'none' },
+  // 15 عملاق لطيف
+  { skin: 2, shirt: 0x2e7d32, pants: 0x4e342e, hair: 0x5d4037, hairStyle: 'beard', bodyW: 0.66, bodyH: 1.12, head: 0.42, limb: 0.78, acc: 'none' },
+  // 16 صغير سريع بقبعة صوف
+  { skin: 0, shirt: 0x2979ff, pants: 0xffd600, hair: 0x212121, hairStyle: 'none', bodyW: 0.38, bodyH: 0.62, head: 0.42, limb: 0.44, acc: 'beanie' },
+  // 17 راقصة ذهبية
+  { skin: 4, shirt: 0xffc400, pants: 0xff8f00, hair: 0x212121, hairStyle: 'afro', bodyW: 0.43, bodyH: 0.92, head: 0.39, limb: 0.72, acc: 'earrings', dress: true },
+  // 18 روبوت ذهبي صغير
+  { skin: 0xffd54f, shirt: 0xffb300, pants: 0x8d6e00, hair: 0xff2e93, hairStyle: 'antenna', bodyW: 0.42, bodyH: 0.66, head: 0.46, limb: 0.46, acc: 'visor', robot: true },
+  // 19 نجم روك: شعر طويل ملون + جاكيت
+  { skin: 1, shirt: 0x4a148c, pants: 0x12041f, hair: 0x00e5ff, hairStyle: 'long', bodyW: 0.45, bodyH: 0.94, head: 0.39, limb: 0.7, acc: 'sunglasses' },
+];
+const SHOE_COLORS = [0xffffff, 0xff2e93, 0x00c8ff, 0xffe082, 0x212121];
+
+function buildAvatar(avatarId) {
+  const a = AVATARS[((avatarId % 20) + 20) % 20];
+  const skinColor = a.robot ? a.skin : SKINS[a.skin % SKINS.length];
+  const skinMat = a.robot
+    ? mat(skinColor, { metalness: 0.85, roughness: 0.28 })
+    : mat(skinColor, { roughness: 0.65 });
+  const shirtMat = a.robot ? mat(a.shirt, { metalness: 0.7, roughness: 0.35 }) : mat(a.shirt);
+  const pantsMat = mat(a.pants);
+  const hairMat = mat(a.hair, { roughness: 0.85 });
+  const shoeMat = mat(SHOE_COLORS[avatarId % SHOE_COLORS.length], { roughness: 0.4 });
+
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const legLen = a.limb * 0.95;
+  const hipY = legLen + 0.12;
+  const torsoY = hipY + a.bodyH / 2;
+  const shoulderY = hipY + a.bodyH - 0.08;
+  const headY = hipY + a.bodyH + a.head * 0.92;
+
+  // الجذع
+  if (a.dress) {
+    const skirt = cyl(a.bodyW * 0.72, a.bodyW * 1.35, a.bodyH * 0.95, shirtMat, 0, hipY + a.bodyH * 0.42, 0, 20);
+    body.add(skirt);
+    body.add(ball(a.bodyW * 0.78, shirtMat, 0, shoulderY - 0.05, 0, 1, 0.85, 0.82));
+    const belt = mesh(new THREE.TorusGeometry(a.bodyW * 0.8, 0.05, 8, 24), glowMat(0xffe082, 0.8), 0, hipY + a.bodyH * 0.72, 0);
+    belt.rotation.x = Math.PI / 2; body.add(belt);
+  } else if (a.robot) {
+    body.add(box(a.bodyW * 1.7, a.bodyH, a.bodyW * 1.15, shirtMat, 0, torsoY, 0));
+    const panel = box(a.bodyW * 1.1, a.bodyH * 0.5, 0.05, mat(0x10222e, { metalness: 0.6 }), 0, torsoY + 0.05, a.bodyW * 0.6);
+    body.add(panel);
+    [0xff2e93, 0x00e5ff, 0x69f0ae].forEach((c, i) => {
+      const dot = ball(0.055, glowMat(c, 1.8), (i - 1) * 0.17, torsoY + 0.12, a.bodyW * 0.64);
+      dot.castShadow = false; body.add(dot);
+    });
+    const core = ball(0.1, glowMat(0xffe082, 1.6), 0, torsoY - 0.18, a.bodyW * 0.62);
+    core.castShadow = false; body.add(core);
+  } else {
+    body.add(ball(a.bodyW, shirtMat, 0, torsoY, 0, 1, a.bodyH / (a.bodyW * 2) * 1.06, 0.82));
+    if (a.suit) {
+      body.add(box(0.2, a.bodyH * 0.62, 0.05, mat(0xffffff), 0, torsoY + 0.08, a.bodyW * 0.8));
+      body.add(box(0.09, a.bodyH * 0.5, 0.06, mat(0xd50000), 0, torsoY + 0.05, a.bodyW * 0.83));
     }
+    // حزام/خصر
+    const waist = cyl(a.bodyW * 0.92, a.bodyW * 0.98, 0.2, pantsMat, 0, hipY + 0.02, 0, 18);
+    body.add(waist);
+  }
+
+  // الرأس والوجه
+  const head = new THREE.Group(); head.position.set(0, headY, 0); body.add(head);
+  if (a.robot) {
+    head.add(box(a.head * 1.75, a.head * 1.6, a.head * 1.55, skinMat, 0, 0, 0));
+    [-0.42, 0.42].forEach(s => {
+      const ear = cyl(0.11, 0.11, 0.1, glowMat(0x00e5ff, 1.2), s * a.head * 1.85, 0, 0, 12);
+      ear.rotation.z = Math.PI / 2; head.add(ear);
+    });
+  } else {
+    head.add(ball(a.head, skinMat, 0, 0, 0, 0.96, 1.02, 0.94));
+    // خدود
+    [-1, 1].forEach(s => {
+      const cheek = ball(a.head * 0.2, mat(0xff9ecb, { roughness: 0.9 }), s * a.head * 0.58, -a.head * 0.22, a.head * 0.78, 1, 0.7, 0.4);
+      cheek.castShadow = false; head.add(cheek);
+    });
+    head.add(ball(a.head * 0.13, skinMat, 0, -a.head * 0.08, a.head * 0.95));
+  }
+  // عيون (ترمش)
+  const eyes = [];
+  [-1, 1].forEach(s => {
+    const eye = new THREE.Group();
+    eye.position.set(s * a.head * 0.36, a.head * 0.14, a.head * (a.robot ? 0.8 : 0.86));
+    if (a.robot) {
+      const e = ball(a.head * 0.17, glowMat(0x00e5ff, 2), 0, 0, 0, 1, 1, 0.4);
+      e.castShadow = false; eye.add(e);
+    } else {
+      eye.add(ball(a.head * 0.19, mat(0xffffff, { roughness: 0.25 }), 0, 0, 0, 1, 1.15, 0.45));
+      const pupil = ball(a.head * 0.1, mat(0x1a1a2e, { roughness: 0.2 }), 0, 0.01, a.head * 0.07, 1, 1.1, 0.5);
+      pupil.castShadow = false; eye.add(pupil);
+      const glint = ball(a.head * 0.035, basicMat(0xffffff), a.head * 0.04, a.head * 0.06, a.head * 0.13);
+      glint.castShadow = false; eye.add(glint);
+    }
+    head.add(eye); eyes.push(eye);
+  });
+  // فم مبتسم (روبوت: شبكة)
+  if (a.robot) {
+    for (let i = 0; i < 4; i++) {
+      const slot = box(0.035, a.head * 0.34, 0.03, glowMat(0x00e5ff, 1.1),
+        (i - 1.5) * a.head * 0.2, -a.head * 0.42, a.head * 0.79);
+      slot.castShadow = false; head.add(slot);
+    }
+  } else {
+    const mouth = mesh(new THREE.TorusGeometry(a.head * 0.3, a.head * 0.055, 8, 18, Math.PI),
+      mat(0x8e3b2f, { roughness: 0.6 }), 0, -a.head * 0.3, a.head * 0.86);
+    mouth.rotation.z = Math.PI; mouth.castShadow = false; head.add(mouth);
+  }
+
+  // الشعر
+  const H = a.head;
+  switch (a.hairStyle) {
+    case 'afro': head.add(ball(H * 1.22, hairMat, 0, H * 0.42, -H * 0.12, 1.05, 0.95, 1.05)); break;
+    case 'mohawk': {
+      const fin = box(0.09, H * 1.15, H * 1.7, hairMat, 0, H * 0.95, -H * 0.05);
+      fin.rotation.x = -0.12; head.add(fin); break;
+    }
+    case 'long': {
+      head.add(ball(H * 1.04, hairMat, 0, H * 0.3, -H * 0.18, 1, 0.95, 1));
+      head.add(box(H * 1.7, H * 2.5, H * 0.5, hairMat, 0, -H * 0.85, -H * 0.72));
+      [-1, 1].forEach(s => head.add(box(H * 0.42, H * 1.9, H * 0.55, hairMat, s * H * 0.92, -H * 0.55, H * 0.1)));
+      break;
+    }
+    case 'ponytail': {
+      head.add(ball(H * 1.03, hairMat, 0, H * 0.32, -H * 0.14, 1, 0.9, 1));
+      const tail = cyl(H * 0.2, H * 0.34, H * 2.1, hairMat, 0, -H * 0.5, -H * 1.0, 10);
+      tail.rotation.x = 0.35; head.add(tail); break;
+    }
+    case 'bun': {
+      head.add(ball(H * 1.03, hairMat, 0, H * 0.3, -H * 0.12, 1, 0.92, 1));
+      head.add(ball(H * 0.48, hairMat, 0, H * 1.12, -H * 0.25)); break;
+    }
+    case 'spiky':
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const spike = mesh(new THREE.ConeGeometry(H * 0.24, H * 0.85, 8), hairMat,
+          Math.cos(ang) * H * 0.5, H * 0.92, Math.sin(ang) * H * 0.5 - H * 0.05);
+        spike.rotation.z = -Math.cos(ang) * 0.5; spike.rotation.x = Math.sin(ang) * 0.5;
+        head.add(spike);
+      }
+      head.add(ball(H * 1.0, hairMat, 0, H * 0.38, -H * 0.1, 1, 0.8, 1));
+      break;
+    case 'tuft':
+      [-0.3, 0, 0.3].forEach((o, i) => {
+        const t = mesh(new THREE.ConeGeometry(H * 0.2, H * (0.7 + (i === 1 ? 0.3 : 0)), 8), hairMat, o * H, H * 1.05, 0);
+        t.rotation.z = -o * 1.1; head.add(t);
+      });
+      break;
+    case 'slick': head.add(ball(H * 1.02, hairMat, 0, H * 0.42, -H * 0.22, 1, 0.78, 1)); break;
+    case 'beard': {
+      head.add(ball(H * 1.0, hairMat, 0, H * 0.4, -H * 0.15, 1, 0.82, 1));
+      head.add(ball(H * 0.82, hairMat, 0, -H * 0.62, H * 0.42, 1.05, 0.95, 0.75));
+      break;
+    }
+    case 'antenna': {
+      head.add(cyl(0.025, 0.025, H * 0.9, mat(0x90a4ae, { metalness: 0.85 }), 0, H * 1.15, 0, 8));
+      const tip = ball(H * 0.2, glowMat(a.hair, 2), 0, H * 1.68, 0);
+      tip.castShadow = false; head.add(tip);
+      head.userData.antennaTip = tip;
+      break;
+    }
+    case 'flat': head.add(ball(H * 1.02, hairMat, 0, H * 0.4, -H * 0.14, 1, 0.8, 1)); break;
+  }
+
+  // إكسسوارات
+  const darkMat = mat(0x14101f, { metalness: 0.5, roughness: 0.3 });
+  if (a.acc === 'bigglasses' || a.acc === 'sunglasses') {
+    const big = a.acc === 'bigglasses';
+    [-1, 1].forEach(s => {
+      const lens = mesh(new THREE.TorusGeometry(H * (big ? 0.34 : 0.27), H * 0.06, 8, 22),
+        big ? mat(0xff2e93, { roughness: 0.35 }) : darkMat, s * H * 0.37, H * 0.14, H * 0.92);
+      head.add(lens);
+      if (!big) {
+        const glass = ball(H * 0.25, mat(0x0a0a14, { metalness: 0.8, roughness: 0.15 }), s * H * 0.37, H * 0.14, H * 0.9, 1, 0.85, 0.3);
+        head.add(glass);
+      }
+    });
+    head.add(box(H * 0.3, H * 0.07, H * 0.07, big ? mat(0xff2e93) : darkMat, 0, H * 0.2, H * 0.92));
+  } else if (a.acc === 'cowboy') {
+    head.add(cyl(H * 1.55, H * 1.65, H * 0.1, mat(0x8d5a2b), 0, H * 0.72, 0, 24));
+    head.add(cyl(H * 0.82, H * 0.95, H * 0.75, mat(0xa06a35), 0, H * 1.05, 0, 20));
+    head.add(cyl(H * 0.97, H * 0.97, H * 0.16, mat(0x4e2600), 0, H * 0.8, 0, 20));
+  } else if (a.acc === 'capphones' || a.acc === 'beanie') {
+    const capColor = a.acc === 'beanie' ? 0xff5252 : 0x2979ff;
+    head.add(ball(H * 1.06, mat(capColor), 0, H * 0.42, -H * 0.06, 1, 0.82, 1));
+    if (a.acc === 'beanie') {
+      head.add(cyl(H * 1.04, H * 1.04, H * 0.3, mat(0xffffff), 0, H * 0.52, 0, 20));
+      head.add(ball(H * 0.3, mat(0xffffff), 0, H * 1.3, 0));
+    } else {
+      const brim = cyl(H * 0.62, H * 0.7, H * 0.08, mat(capColor), 0, H * 0.66, H * 0.95, 16);
+      brim.scale.z = 1.25; head.add(brim);
+      const band = mesh(new THREE.TorusGeometry(H * 1.08, H * 0.09, 8, 24, Math.PI), darkMat, 0, H * 0.2, 0);
+      head.add(band);
+      [-1, 1].forEach(s => {
+        const cup = cyl(H * 0.34, H * 0.34, H * 0.22, glowMat(0xffd54f, 0.7), s * H * 1.08, H * 0.12, 0, 14);
+        cup.rotation.z = Math.PI / 2; head.add(cup);
+      });
+    }
+  } else if (a.acc === 'headband') {
+    const band = cyl(H * 1.03, H * 1.03, H * 0.34, mat(0xd50000), 0, H * 0.55, 0, 22);
+    head.add(band);
+  } else if (a.acc === 'bow') {
+    [-1, 1].forEach(s => {
+      const wing = ball(H * 0.34, mat(0xff2e93), H * 0.55 + s * H * 0.3, H * 1.05, H * 0.3, 1.25, 0.7, 0.5);
+      wing.rotation.z = s * 0.5; head.add(wing);
+    });
+    head.add(ball(H * 0.16, glowMat(0xffe082, 0.9), H * 0.55, H * 1.05, H * 0.38));
+  } else if (a.acc === 'earrings') {
+    [-1, 1].forEach(s => {
+      const e = mesh(new THREE.TorusGeometry(H * 0.17, H * 0.045, 8, 18), glowMat(0xffd54f, 1.1), s * H * 0.98, -H * 0.32, 0);
+      e.rotation.y = Math.PI / 2; head.add(e);
+    });
+  }
+
+  // أذرع (محور عند الكتف)
+  const arms = {};
+  [-1, 1].forEach(s => {
+    const arm = new THREE.Group();
+    arm.position.set(s * (a.bodyW + 0.04), shoulderY, 0);
+    const armR = a.buff ? 0.17 : 0.115;
+    const sleeve = cyl(armR * 1.25, armR * 1.1, a.limb * 0.42, shirtMat, 0, -a.limb * 0.2, 0, 12);
+    const fore = cyl(armR * 0.85, armR * 0.75, a.limb * 0.62, skinMat, 0, -a.limb * 0.68, 0, 12);
+    const hand = ball(armR * 1.25, skinMat, 0, -a.limb - 0.02, 0);
+    arm.add(sleeve, fore, hand);
+    if (a.buff) arm.add(ball(0.21, skinMat, 0, -a.limb * 0.34, 0, 1, 1.25, 1));
+    arm.rotation.z = s * 0.22;
+    body.add(arm);
+    arms[s < 0 ? 'L' : 'R'] = arm;
+  });
+
+  // أرجل (محور عند الورك)
+  const legs = {};
+  [-1, 1].forEach(s => {
+    const leg = new THREE.Group();
+    leg.position.set(s * a.bodyW * 0.45, hipY, 0);
+    if (a.dress) {
+      leg.add(cyl(0.1, 0.085, legLen, skinMat, 0, -legLen / 2, 0, 10));
+    } else {
+      leg.add(cyl(0.15, 0.12, legLen * 0.92, pantsMat, 0, -legLen * 0.46, 0, 12));
+    }
+    const shoe = box(0.24, 0.13, 0.42, shoeMat, 0, -legLen - 0.02, 0.09);
+    leg.add(shoe);
+    body.add(leg);
+    legs[s < 0 ? 'L' : 'R'] = leg;
+  });
+
+  // مايك يدوي (يظهر للـ SUPERSTAR فقط)
+  const handMic = new THREE.Group();
+  handMic.add(cyl(0.045, 0.055, 0.34, darkMat, 0, 0.1, 0, 10));
+  handMic.add(ball(0.11, mat(0xffd54f, { metalness: 0.85, roughness: 0.28, emissive: 0x664d00 }), 0, 0.34, 0));
+  handMic.position.set(0, -a.limb - 0.02, 0.05);
+  handMic.rotation.x = -0.7;
+  handMic.visible = false;
+  arms.R.add(handMic);
+
+  const height = headY + a.head * 1.15;
+  return { root, body, head, eyes, armL: arms.L, armR: arms.R, legL: legs.L, legR: legs.R, handMic, height, params: a };
+}
+
+// ---------- سبرايت الاسم فوق الرأس ----------
+function makeNameSprite() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 150;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthTest: false, depthWrite: false,
+  }));
+  sprite.scale.set(1.75, 0.42, 1);
+  sprite.renderOrder = 20;
+  return { sprite, canvas, tex, key: '' };
+}
+function drawNameSprite(ns, rank, name, level) {
+  const key = `${rank}|${name}|${level}`;
+  if (ns.key === key) return;
+  ns.key = key;
+  const c = ns.canvas.getContext('2d');
+  const W = 640, H = 150;
+  c.clearRect(0, 0, W, H);
+  // خلفية داكنة شفافة بحواف دائرية
+  const r = 62;
+  c.beginPath();
+  if (c.roundRect) c.roundRect(6, 18, W - 12, H - 36, r);
+  else c.rect(6, 18, W - 12, H - 36);
+  c.fillStyle = 'rgba(10,3,28,0.74)';
+  c.fill();
+  c.lineWidth = 5;
+  c.strokeStyle = LEVEL_COLORS[clamp(level - 1, 0, 5)];
+  c.stroke();
+  // شارة الترتيب
+  c.beginPath(); c.arc(72, H / 2, 46, 0, Math.PI * 2);
+  c.fillStyle = LEVEL_COLORS[clamp(level - 1, 0, 5)]; c.fill();
+  c.fillStyle = '#1a0530'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '900 52px "Segoe UI", Arial';
+  c.fillText(rank >= 1 && rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : String(rank || '•'), 72, H / 2 + 3);
+  // الاسم
+  c.fillStyle = '#ffffff'; c.textAlign = 'left';
+  c.font = '900 56px "Segoe UI", Tahoma, Arial';
+  c.shadowColor = 'rgba(0,0,0,0.8)'; c.shadowBlur = 6;
+  let label = String(name || '');
+  while (label.length > 3 && c.measureText(label).width > W - 175) label = label.slice(0, -1);
+  if (label !== String(name || '')) label += '…';
+  c.fillText(label, 138, H / 2 + 2);
+  ns.tex.needsUpdate = true;
+}
+
+// ---------- أماكن الوقوف ----------
+// جمهور: 10 يسار + 10 يمين، كل جهة صفان مائلان (5×2)
+function crowdPos(slot) {
+  const side = slot < 10 ? -1 : 1;
+  const idx = slot % 10;
+  const col = idx % 2;              // 0 داخلي، 1 خارجي
+  const row = Math.floor(idx / 2);  // 0 أمامي .. 4 خلفي
+  return {
+    x: side * (3.95 + col * 1.5),
+    y: 0,
+    z: 3.9 - row * 1.85 + col * 0.85,
+    face: -side * 0.32,             // يميلون نحو المنتصف
+  };
+}
+// منطقة رقص مركزية (DANCER/VIP) — شبكة متعرجة أمام المسرح
+const DANCE_SPOTS = [];
+for (let i = 0; i < 20; i++) {
+  const col = i % 5, row = Math.floor(i / 5);
+  DANCE_SPOTS.push({ x: (col - 2) * 1.55 + (row % 2 ? 0.4 : -0.4), y: 0, z: 2.6 - row * 1.7, face: 0 });
+}
+// أمامي (front) — قوس قريب من المسرح
+const FRONT_SPOTS = [];
+for (let i = 0; i < 20; i++) {
+  const t = (i % 7) / 6 - 0.5, row = Math.floor(i / 7);
+  FRONT_SPOTS.push({ x: t * 6.4, y: 0, z: -3.1 - row * 0.9 + Math.abs(t) * 0.7, face: 0 });
+}
+function spotFor(player) {
+  const slot = clamp(player.slot ?? 0, 0, 19);
+  switch (player.location) {
+    case 'stage': return { x: 0, y: STAGE_Y, z: STAGE_Z + 0.1, face: 0 };
+    case 'front': return FRONT_SPOTS[slot];
+    case 'dancefloor': return DANCE_SPOTS[slot];
+    case 'crowd': default: return crowdPos(slot);
   }
 }
 
-// حلقة طاقة
-const shockwave = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 10, 56),
-  new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0 }));
-shockwave.rotation.x = Math.PI / 2;
-shockwave.position.y = 0.4;
-scene.add(shockwave);
-let shockAge = 99;
-
-// ---------- حالة اللعب المحلية ----------
-const P = {
-  x: 0, y: 0, z: 0.6, vy: 0, targetX: 0, grounded: true,
-  anim: null, animT: 0, animDur: 0, kingUntil: 0, squash: 0, spinVel: 0,
-  faceDir: 1,
-};
-let bossAnim = null, bossAnimT = 0, bossVisible = false, bossTargetY = -9, bossBaseY = -9;
-let hammerSwing = 0, bucketDrop = 0, giftAnim = 0, camZoom = 0, camShake = 0;
+// ---------- كيانات اللاعبين ----------
+const entities = new Map(); // username -> entity
 let serverState = null;
-let lang = 'ar';
+const displayNameOf = p => typeof p === 'string' ? p
+  : (p && (p.displayName || p.username || p.user || p.name)) || '';
+const usernameOf = p => typeof p === 'string' ? p
+  : (p && (p.username || p.user || p.displayName || p.name)) || '';
+// اسم النجم للعرض: state.star يحمل username فقط، فنبحث عن displayName بين اللاعبين
+function starDisplay(state) {
+  const star = state?.star || (state?.players || []).find(p => (p.level || 0) >= 5) || null;
+  if (!star) return null;
+  const found = (state.players || []).find(p => usernameOf(p) === usernameOf(star));
+  return { name: displayNameOf(found || star), level: star.level || found?.level || 0 };
+}
 
-const groundYAt = (x, z) => {
-  let gy = -0.2;
-  for (const pf of platforms) {
-    const dz = z - (pf.group.position.z ?? 0);
-    if (Math.abs(x - pf.x) < pf.r && Math.abs(dz) < pf.r && pf.topY > gy && P.y >= pf.topY - 0.6) gy = pf.topY;
-  }
-  return gy;
-};
+function createEntity(player) {
+  const avatar = buildAvatar(player.avatarId ?? 0);
+  const ns = makeNameSprite();
+  avatar.root.add(ns.sprite);
+  const spot = spotFor(player);
+  avatar.root.position.set(spot.x, spot.y + 5.5, spot.z); // ينزل من الأعلى عند الدخول
+  scene.add(avatar.root);
+  const e = {
+    username: usernameOf(player), player, avatar, ns,
+    avatarId: player.avatarId ?? 0,
+    target: spot, face: spot.face || 0,
+    scaleCur: 0.01, spawnT: 0, landed: false,
+    animKind: null, animUntil: 0,
+    jumpY: 0, jumpV: 0, spinAngle: 0, spinVel: 0,
+    phase: Math.random() * 6.28, blinkOff: Math.random() * 4,
+    exiting: false, exitT: 0, noteT: Math.random(),
+    level: player.level || 1,
+  };
+  entities.set(e.username, e);
+  drawNameSprite(ns, player.rank, displayNameOf(player), player.level || 1);
+  return e;
+}
 
-function startAnim(kind, dur) { P.anim = kind; P.animT = 0; P.animDur = dur; }
+function removeEntity(e) {
+  scene.remove(e.avatar.root);
+  e.avatar.root.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material && o.material !== e.ns.sprite.material) o.material.dispose?.();
+  });
+  e.ns.tex.dispose();
+  e.ns.sprite.material.dispose();
+  entities.delete(e.username);
+}
 
-function perform(action) {
-  const kind = action.kind;
-  const dur = action.duration || 3;
-  audio.play(kind);
-  if (action.label && !['boss_hit', 'move_left', 'move_right', 'jump'].includes(kind)) {
-    toast(action.label, ['king', 'cinematic'].includes(kind));
-  }
-  const px = pepper.position.x, py = pepper.position.y;
-  switch (kind) {
-    case 'dance':
-      startAnim('dance', dur);
-      burst(px, py + 3.4, P.z, 45, CONFETTI, 3.4, 3.2, 1.3);
-      break;
-    case 'heart':
-      startAnim('heart', 2.2);
-      if (P.grounded) P.vy = 8.5;
-      spawnHearts(px, py + 3.3, P.z, 9);
-      break;
-    case 'celebrate':
-      startAnim('celebrate', dur);
-      burst(px, py + 4, P.z, 110, CONFETTI, 5, 4.5, 1.8);
-      launchRocket(px - 3.4); launchRocket(px + 3.4);
-      break;
-    case 'cinematic':
-      startAnim('cinematic', 5);
-      camZoom = 1;
-      burst(px, py + 4.2, P.z, 190, [...CONFETTI, 0xffe082, 0xffffff], 6.5, 5, 2.2);
-      launchRocket(-4.5); launchRocket(0); launchRocket(4.5);
-      banner(action.user ? `🌟 هدية أسطورية من ${action.user}!` : '🌟 لحظة سينمائية!');
-      break;
-    case 'king':
-      P.kingUntil = performance.now() + 12000;
-      crown.visible = true;
-      startAnim('king', 3.2);
-      burst(px, py + 4.4, P.z, 130, [0xffd93d, 0xffe082, 0xfff8e1], 5, 4.5, 2);
-      banner(`👑 ${charName()} صار ملكًا!`);
-      break;
-    case 'surprise': {
-      giftAnim = 0.001;
-      giftBox.visible = true;
-      giftBox.position.set(P.x, 9.5, 1.6);
-      setTimeout(() => {
-        const pool = ['dance', 'heart', 'banana', 'water', 'rocket', 'portal'];
-        perform({ kind: pool[Math.floor(Math.random() * pool.length)], label: '🎁 مفاجأة!', duration: 3 });
-      }, 950);
-      break;
+function startExit(e) {
+  if (e.exiting) return;
+  e.exiting = true; e.exitT = 0;
+  const dir = e.avatar.root.position.x >= 0 ? 1 : -1;
+  e.target = { x: dir * 10.5, y: 0, z: e.avatar.root.position.z + 3.5, face: dir * 1.2 };
+  e.avatar.root.traverse(o => {
+    if (o.material) { o.material.transparent = true; }
+  });
+}
+
+function syncPlayers(players) {
+  const seen = new Set();
+  for (const p of players || []) {
+    const uname = usernameOf(p);
+    if (!uname) continue;
+    seen.add(uname);
+    let e = entities.get(uname);
+    if (!e) { e = createEntity(p); }
+    else if (e.exiting) { // عاد قبل اختفائه
+      e.exiting = false;
+      e.avatar.root.traverse(o => { if (o.material) o.material.opacity = 1; });
     }
-    case 'move_left': P.targetX = Math.max(-6.4, P.targetX - 2.3); P.faceDir = -1; break;
-    case 'move_right': P.targetX = Math.min(6.4, P.targetX + 2.3); P.faceDir = 1; break;
-    case 'jump': if (P.grounded) { P.vy = 10.5; startAnim('jump', 0.9); } break;
-    case 'rescue':
-      burst(px, py + 2, P.z, 70, [0xb388ff, 0xea80fc, 0xffffff], 3.5, 3.5, 1.3);
-      P.targetX = 0; P.x = 0; P.vy = 9;
-      spawnHearts(0, 3, P.z, 10);
-      banner(`🦸 تم إنقاذ ${charName()}!`);
-      break;
-    case 'portal':
-      burst(px, py + 2, P.z, 80, [0xb388ff, 0x7c4dff, 0xffffff], 4, 3.5, 1.4);
-      P.x = P.x < 0 ? 5.4 : -5.4; P.targetX = P.x; P.vy = 8;
-      setTimeout(() => burst(P.x, 2.5, P.z, 60, [0xb388ff, 0xffffff], 3.5, 3, 1.2), 60);
-      break;
-    case 'banana': startAnim('banana', 1.9); P.spinVel = 13; break;
-    case 'hammer': hammerSwing = 0.001; break;
-    case 'water': bucketDrop = 0.001; bucket.position.x = P.x; break;
-    case 'rocket':
-      launchRocket(P.x - 2.6); launchRocket(P.x + 2.6);
-      if (P.grounded) P.vy = 7;
-      startAnim('celebrate', 2);
-      break;
-    case 'energy_blast':
-      shockAge = 0;
-      shockwave.position.x = P.x; shockwave.position.z = P.z;
-      burst(px, py + 2.4, P.z, 120, [0x00e5ff, 0x69f0ae, 0xffffff], 6, 4, 1.5);
-      banner('⚡ طاقة الجمهور انفجرت!');
-      break;
-    case 'boss_spawn':
-      boss.visible = true; bossVisible = true; bossTargetY = -0.2;
-      bossAnim = 'spawn'; bossAnimT = 0; camShake = 0.7;
-      banner('👹 ظهر أبو كرش! الهدايا تهاجمه واللايكات تشحن الطاقة');
-      break;
-    case 'boss_hit':
-      bossAnim = 'hit'; bossAnimT = 0;
-      burst(boss.position.x, 4.6, -1.2, 26, [0xffe082, 0xff8a80, 0xffffff], 3.4, 2.6, 0.9);
-      if (action.power) floatText(`-${action.power}`);
-      break;
-    case 'boss_defeat':
-      bossAnim = 'defeat'; bossAnimT = 0;
-      banner(action.label || '🎉 سقط أبو كرش!');
-      burst(0, 5, 0, 260, CONFETTI, 8, 6, 2.6);
-      launchRocket(-4); launchRocket(0); launchRocket(4);
-      startAnim('dance', 6);
-      break;
-    case 'boss_win':
-      bossAnim = 'win'; bossAnimT = 0;
-      banner(action.label || '😈 أبو كرش فاز بالجولة');
-      startAnim('banana', 2);
-      break;
+    if ((p.avatarId ?? 0) !== e.avatarId) { // تغيّر التصميم: إعادة بناء مع الحفاظ على المكان
+      const pos = e.avatar.root.position.clone();
+      scene.remove(e.avatar.root);
+      e.avatar = buildAvatar(p.avatarId ?? 0);
+      e.avatar.root.add(e.ns.sprite);
+      e.avatar.root.position.copy(pos);
+      scene.add(e.avatar.root);
+      e.avatarId = p.avatarId ?? 0;
+      e.ns.key = '';
+    }
+    if ((p.level || 1) > e.level && e.spawnT >= 1) { // ترقية مستوى من الحالة
+      const pos = e.avatar.root.position;
+      burst(pos.x, pos.y + 2.2, pos.z, 55, CONFETTI, 3.2, 4.4, 1.5);
+      spotlightOn(e, 2.4, 0xffd54f);
+      e.animKind = 'celebrate'; e.animUntil = performance.now() + 1800;
+    }
+    e.level = p.level || 1;
+    e.player = p;
+    e.target = spotFor(p);
+    drawNameSprite(e.ns, p.rank, displayNameOf(p), p.level || 1);
+  }
+  for (const e of [...entities.values()]) {
+    if (!seen.has(e.username) && !e.exiting) startExit(e);
   }
 }
 
-function charName() { return serverState?.config?.character?.name || 'فلفل'; }
+// موضع المعركة يتجاوز المكان العادي: المتنافسان على المسرح يمين/شمال
+function effectiveTarget(e) {
+  const b = serverState?.battle;
+  if (b?.active) {
+    if (usernameOf(b.a) === e.username) return { x: -2.15, y: STAGE_Y, z: STAGE_Z + 0.35, face: 0.38 };
+    if (usernameOf(b.b) === e.username) return { x: 2.15, y: STAGE_Y, z: STAGE_Z + 0.35, face: -0.38 };
+  }
+  return e.target;
+}
+
+// ---------- رقص الشخصيات ----------
+let beatFloat = 0, beatPulse = 0;
+const BPM = 128;
+function animateEntity(e, t, dt) {
+  const p = e.player || {};
+  const level = clamp(p.level || 1, 1, 6);
+  const a = e.avatar;
+  const now = performance.now();
+  const inBattle = serverState?.battle?.active &&
+    (usernameOf(serverState.battle.a) === e.username || usernameOf(serverState.battle.b) === e.username);
+  const celebrating = e.animKind === 'celebrate' && now < e.animUntil;
+  const dancing = e.animKind === 'dance' && now < e.animUntil;
+
+  // سعة وسرعة حسب المستوى: GUEST يتمايل، VIP+ حركات أوسع، المعركة أقصى قوة
+  let amp = [0.32, 0.62, 0.85, 1.12, 1.35, 1.3][level - 1];
+  if (inBattle) amp = 1.55;
+  if (p.animation === 'dance') amp = Math.max(amp, 0.8);
+  if (celebrating) amp = Math.max(amp, 1.45);
+  if (dancing) amp = Math.max(amp, 1.05);
+  const speedMul = level === 1 ? 0.5 : 1;
+  const ph = beatFloat * Math.PI * speedMul + e.phase * 0.35;
+  const pattern = ((e.avatarId % 5) + 5) % 5;
+  const s = Math.sin(ph), c = Math.cos(ph);
+  const bounce = Math.abs(Math.sin(ph));
+
+  const body = a.body;
+  body.position.y = bounce * 0.13 * amp;
+  body.rotation.set(0, 0, 0);
+  a.head.rotation.set(0, 0, 0);
+  // قيم افتراضية للأطراف
+  let armLz = -0.25 - 0.35 * amp, armRz = 0.25 + 0.35 * amp;
+  let armLx = 0, armRx = 0, legLx = 0, legRx = 0, legLz = 0, legRz = 0;
+
+  if (level === 6 && p.location === 'stage' && !inBattle) {
+    // SUPERSTAR يمسك المايك ويغني استعراضيًا
+    armRx = -2.35 + Math.sin(t * 2.2 + e.phase) * 0.14; // اليد اليمنى عند الفم
+    armRz = 0.55;
+    armLz = -1.5 + Math.sin(ph * 0.5) * 0.85;           // اليد الحرة تخاطب الجمهور
+    armLx = -0.5 + c * 0.4;
+    body.rotation.y = Math.sin(t * 0.9 + e.phase) * 0.38;
+    body.rotation.z = s * 0.09;
+    a.head.rotation.z = Math.sin(t * 1.7 + e.phase) * 0.16;
+    a.head.rotation.x = -0.14 + Math.sin(ph) * 0.07;
+    legLx = s * 0.4; legRx = -s * 0.4;
+    body.position.y = bounce * 0.17;
+    if (beatFloat % 8 < dt * BPM / 60 && e.jumpV === 0 && e.jumpY === 0) e.jumpV = 3.4; // قفزة كل 8 نبضات
+    e.noteT -= dt;
+    if (e.noteT <= 0) {
+      e.noteT = 0.65;
+      const pos = a.root.position;
+      spawnNote(pos.x, pos.y + a.height * e.scaleCur + 0.2, pos.z);
+    }
+  } else if (celebrating) {
+    armLz = -2.75 + s * 0.35; armRz = 2.75 - s * 0.35;
+    body.position.y = bounce * 0.3;
+    if (e.jumpY === 0 && e.jumpV === 0) e.jumpV = 4.6;
+    legLx = 0.5; legRx = -0.5;
+    a.head.rotation.x = -0.22;
+  } else {
+    switch (pattern) {
+      case 0: // تمايل جانبي + أذرع تتأرجح
+        body.rotation.z = s * 0.15 * amp;
+        body.position.x = s * 0.1 * amp;
+        armLx = s * 0.85 * amp; armRx = -s * 0.85 * amp;
+        armLz = -0.4 - bounce * 0.5 * amp; armRz = 0.4 + bounce * 0.5 * amp;
+        legLx = s * 0.3 * amp; legRx = -s * 0.3 * amp;
+        a.head.rotation.z = -s * 0.14 * amp;
+        break;
+      case 1: // قفز + أذرع لأعلى بالتناوب
+        body.position.y = bounce * 0.24 * amp;
+        armLz = -2.5 + Math.max(0, s) * 0.9 * amp;
+        armRz = 2.5 - Math.max(0, -s) * 0.9 * amp;
+        legLz = -0.16 * amp; legRz = 0.16 * amp;
+        legLx = -bounce * 0.35 * amp; legRx = -bounce * 0.35 * amp;
+        a.head.rotation.x = -bounce * 0.16 * amp;
+        break;
+      case 2: // التواء الجسم + أذرع مفتوحة
+        body.rotation.y = s * 0.55 * amp;
+        armLz = -1.55 + c * 0.3 * amp; armRz = 1.55 + c * 0.3 * amp;
+        armLx = c * 0.45 * amp; armRx = -c * 0.45 * amp;
+        legLx = c * 0.42 * amp; legRx = -c * 0.42 * amp;
+        a.head.rotation.y = -s * 0.4 * amp;
+        break;
+      case 3: // خطوات جانبية + تصفيق
+        body.position.x = (Math.sin(ph * 0.5) > 0 ? 1 : -1) * 0.14 * amp * bounce;
+        armLx = -1.35; armRx = -1.35;
+        armLz = 0.15 + bounce * 0.55 * amp; armRz = -0.15 - bounce * 0.55 * amp;
+        legLz = -0.3 * amp * Math.max(0, s); legRz = 0.3 * amp * Math.max(0, -s);
+        body.rotation.z = c * 0.08 * amp;
+        a.head.rotation.z = s * 0.1 * amp;
+        break;
+      default: // هز أكتاف + دوران دوري للمستويات العالية
+        body.rotation.z = Math.sin(ph * 2) * 0.1 * amp;
+        armLz = -0.9 - Math.sin(ph * 2) * 0.55 * amp;
+        armRz = 0.9 + Math.sin(ph * 2 + Math.PI) * 0.55 * amp;
+        armLx = -0.4 * amp; armRx = -0.4 * amp;
+        legLx = s * 0.5 * amp; legRx = -s * 0.5 * amp;
+        a.head.rotation.z = Math.sin(ph * 2) * 0.12 * amp;
+        if (level >= 4 && beatFloat % 16 < dt * BPM / 60) e.spinVel = Math.max(e.spinVel, 9);
+    }
+    if (level === 5 && p.location === 'stage') { // STAR على المسرح: استعراض أكبر
+      armLz = Math.min(armLz, -1.9); armRz = Math.max(armRz, 1.9);
+      body.position.y = Math.max(body.position.y, bounce * 0.22);
+      e.noteT -= dt;
+      if (e.noteT <= 0) {
+        e.noteT = 1.5;
+        const pos = a.root.position;
+        spawnNote(pos.x, pos.y + a.height * e.scaleCur + 0.2, pos.z);
+      }
+    }
+  }
+  if (pattern !== 0 && pattern !== 3) body.position.x *= 0.8;
+
+  a.armL.rotation.z = armLz; a.armR.rotation.z = armRz;
+  a.armL.rotation.x = armLx; a.armR.rotation.x = armRx;
+  a.legL.rotation.x = legLx; a.legR.rotation.x = legRx;
+  a.legL.rotation.z = legLz; a.legR.rotation.z = legRz;
+  a.handMic.visible = level >= 6;
+
+  // رمش العيون
+  const blinkCycle = (t + e.blinkOff) % 3.4;
+  const eyeScale = blinkCycle < 0.14 ? Math.max(0.08, Math.abs(blinkCycle - 0.07) / 0.07) : 1;
+  a.eyes.forEach(eye => { eye.scale.y = eyeScale; });
+  // طرف هوائي الروبوت ينبض
+  const tip = a.head.userData.antennaTip;
+  if (tip) tip.scale.setScalar(1 + beatPulse * 0.45);
+
+  // حركة نحو الهدف + قفز + دوران
+  const target = effectiveTarget(e);
+  const pos = a.root.position;
+  const k = 1 - Math.exp(-2.6 * dt);
+  pos.x = lerp(pos.x, target.x, k);
+  pos.z = lerp(pos.z, target.z, k);
+  let baseY = lerp(pos.y - e.jumpY, target.y, 1 - Math.exp(-3.2 * dt));
+  if (e.spawnT < 1) {
+    e.spawnT = Math.min(1, e.spawnT + dt / 0.85);
+    const drop = (1 - e.spawnT) * (1 - e.spawnT) * 5.5;
+    baseY = target.y + drop;
+    if (e.spawnT >= 1 && !e.landed) {
+      e.landed = true;
+      burst(pos.x, target.y + 0.4, pos.z, 34, CONFETTI, 2.6, 3.2, 1.1);
+      e.jumpV = 2.6;
+    }
+  }
+  if (e.jumpV !== 0 || e.jumpY > 0) {
+    e.jumpY += e.jumpV * dt;
+    e.jumpV -= 13 * dt;
+    if (e.jumpY <= 0) { e.jumpY = 0; e.jumpV = 0; }
+  }
+  pos.y = baseY + e.jumpY;
+
+  // الحجم حسب size والمستوى مع نبضة دخول
+  const sizeScale = clamp(p.size ?? 1, 0.6, 1.75) * (1 + (level - 1) * 0.04);
+  const spawnPop = e.spawnT < 1 ? 0.55 + 0.45 * e.spawnT : 1;
+  e.scaleCur = lerp(e.scaleCur, sizeScale * spawnPop, 1 - Math.exp(-5 * dt));
+  a.root.scale.setScalar(Math.max(0.01, e.scaleCur));
+
+  // الاتجاه + دوران الاستعراض
+  let faceDiff = (target.face || 0) - e.face;
+  while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
+  while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
+  e.face += faceDiff * (1 - Math.exp(-3 * dt));
+  if (Math.abs(e.spinVel) > 0.05) {
+    e.spinAngle += e.spinVel * dt;
+    e.spinVel *= Math.exp(-1.15 * dt);
+  } else e.spinAngle = lerp(e.spinAngle, Math.round(e.spinAngle / (Math.PI * 2)) * Math.PI * 2, 1 - Math.exp(-6 * dt));
+  a.root.rotation.y = e.face + e.spinAngle;
+
+  // سبرايت الاسم فوق الرأس (تعويض مقياس الجذر)
+  e.ns.sprite.position.y = a.height + 0.52;
+  e.ns.sprite.scale.set(1.75 / e.scaleCur, 0.42 / e.scaleCur, 1);
+
+  // خروج تدريجي
+  if (e.exiting) {
+    e.exitT += dt;
+    const fade = clamp(1 - Math.max(0, e.exitT - 0.55) / 0.9, 0, 1);
+    a.root.traverse(o => { if (o.material) o.material.opacity = fade; });
+    if (e.exitT > 1.6) removeEntity(e);
+  }
+}
 
 // ---------- HUD ----------
-const $ = id => document.getElementById(id);
-const PHASE_AR = { idle: 'بانتظار البدء', intro: '🎬 بداية الجولة', play: '🎮 العبوا مع فلفل', surprise: '🗳️ تصويت!', boss: '👹 معركة أبو كرش', result: '🏁 النتيجة' };
-const PHASE_EN = { idle: 'Waiting to start', intro: '🎬 Round intro', play: '🎮 Play with Pepper', surprise: '🗳️ Vote!', boss: '👹 Boss fight', result: '🏁 Result' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmtNum = n => {
+  n = Number(n) || 0;
+  return n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n);
+};
 
 function toast(text, gold = false) {
-  const box = $('toasts');
-  while (box.children.length >= 3) box.firstChild.remove();
+  if (!text) return;
+  const boxEl = $('toasts');
+  while (boxEl.children.length >= 3) boxEl.firstChild.remove();
   const el = document.createElement('div');
   el.className = 'toast' + (gold ? ' gold' : '');
   el.textContent = text;
-  box.appendChild(el);
-  setTimeout(() => el.classList.add('out'), 3000);
-  setTimeout(() => el.remove(), 3450);
+  boxEl.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 3200);
+  setTimeout(() => el.remove(), 3650);
 }
 let bannerTimer = null;
 function banner(text) {
+  if (!text) return;
   const el = $('banner');
   el.textContent = text;
   el.classList.add('show');
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => el.classList.remove('show'), 3400);
+  bannerTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
-function floatText(text) {
+let comboTimer = null;
+function floatCombo(text) {
   const el = $('combo');
   el.textContent = text;
   el.classList.add('show');
-  setTimeout(() => { if (el.textContent === text) el.classList.remove('show'); }, 900);
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => el.classList.remove('show'), 1100);
 }
 
-let lastPhase = '', lastRound = 0, lastCombo = 0;
-function applyState(state) {
-  serverState = state;
-  const cfg = state.config;
-  // إعدادات
-  if (cfg.arena !== currentTheme) applyTheme(cfg.arena);
-  if (cfg.character?.color) pepperBodyMat.color.set(cfg.character.color);
-  if (cfg.lang !== lang) { lang = cfg.lang; applyLang(); }
-  audio.applyConfig(cfg);
-
-  $('round').textContent = (lang === 'ar' ? 'الجولة ' : 'Round ') + Math.max(1, state.round);
-  const t = state.timeLeft;
-  $('timer').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  $('phase').textContent = (lang === 'ar' ? PHASE_AR : PHASE_EN)[state.phase] || state.phase;
-  if (state.paused) $('phase').textContent += lang === 'ar' ? ' ⏸️' : ' ⏸️';
-
-  const pct = Math.min(100, Math.round((state.energy / state.energyMax) * 100));
-  $('energyfill').style.width = pct + '%';
-  $('energy-num').textContent = `${state.energy}/${state.energyMax} (${pct}%)`;
-
-  const bw = $('bossbar-wrap');
-  if (state.boss.active) {
-    bw.classList.add('show');
-    $('bossfill').style.width = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100) + '%';
-    $('bossname').textContent = `👹 أبو كرش — ${state.boss.hp} HP`;
-    if (!bossVisible) { boss.visible = true; bossVisible = true; bossTargetY = -0.2; }
-  } else bw.classList.remove('show');
-
-  // تصويت
-  const voteEl = $('vote');
-  if (state.vote.active) {
-    voteEl.classList.add('show');
-    $('vote-timer').textContent = `(${state.vote.secondsLeft})`;
-    const total = Math.max(1, state.vote.options.reduce((s, o) => s + o.votes, 0));
-    $('vote-opts').innerHTML = state.vote.options.map((o, i) =>
-      `<div class="vopt"><div class="fill" style="width:${(o.votes / total) * 100}%"></div>` +
-      `<span>${i + 1} — ${o.label}</span><span>${o.votes}</span></div>`).join('');
-  } else voteEl.classList.remove('show');
-
-  // كومبو
-  if (state.combo.count >= 5 && state.combo.count !== lastCombo) {
-    lastCombo = state.combo.count;
-    floatText(`COMBO ×${state.combo.count} 🔥`);
-  }
-
-  // داعمون
-  const sup = $('supporters');
-  if (state.supporters.length) {
-    sup.classList.add('show');
-    sup.textContent = '🏆 ' + state.supporters.slice(0, 3)
-      .map(s => `${s.user} (${s.coins}🪙)`).join(' • ');
-  } else sup.classList.remove('show');
-
-  // حالة الاتصال — صادقة دائمًا
-  const dot = $('conndot'), txt = $('conntext');
-  dot.className = state.tiktok.status === 'connected' ? 'connected'
-    : state.tiktok.status === 'connecting' ? 'connecting'
-    : state.tiktok.status === 'error' ? 'error' : '';
-  txt.textContent = state.tiktok.status === 'connected' ? `TikTok @${state.tiktok.username} 🔴`
-    : state.tiktok.status === 'connecting' ? 'يتصل بـ TikTok…'
-    : state.tiktok.status === 'error' ? 'TikTok غير متصل ⚠️'
-    : 'وضع Demo';
-
-  if (state.phase !== lastPhase) {
-    if (state.phase === 'intro' && state.round !== lastRound) {
-      banner(lang === 'ar' ? `🎮 الجولة ${state.round} — هيا بنا!` : `🎮 Round ${state.round}!`);
-      lastRound = state.round;
-    }
-    if (state.phase === 'result' && state.resultText) banner(state.resultText);
-    lastPhase = state.phase;
-  }
-  if (!state.running && bossVisible && !state.boss.active) {
-    bossTargetY = -9; bossVisible = false;
-  }
+// لوحة التعليمات + عتبات المستويات من state.config.thresholds
+let lastThresholds = [0, 50, 200, 600, 1500, 4000]; // افتراضي قبل وصول الحالة، ثم من config.thresholds
+function normalizeThresholds(th) {
+  if (!Array.isArray(th) || !th.length) return lastThresholds;
+  const nums = th.map(v => Number(v) || 0);
+  if (nums.length >= 6) return nums.slice(0, 6);
+  if (nums.length === 5) return [0, ...nums];
+  return [...nums, ...lastThresholds.slice(nums.length)];
 }
-
-function applyTheme(name) {
-  const th = THEMES[name] || THEMES.candy;
-  currentTheme = name;
-  scene.background.set(th.sky);
-  scene.fog.color.set(th.fog);
-  hemi.intensity = th.hemi;
-  sun.intensity = th.sun;
-  stars.material.opacity = th.stars;
-  sunBall.material.color.set(name === 'night' ? 0xf5f3ce : 0xffdf5e);
-  groundBase.material.color.set(th.ground);
-  tiles.forEach((t, i) => t.material.color.set(th.tiles[i % th.tiles.length]));
+function renderInstructions() {
+  $('inst-goal').textContent = T().goal;
+  $('inst-earn').textContent = T().earn;
+  $('inst-note').textContent = T().note;
+  $('inst-levels').innerHTML = LEVEL_NAMES.map((name, i) =>
+    `<div class="lvl-chip" style="--c:${LEVEL_COLORS[i]}">` +
+    `<span class="ln">${name}</span><span class="lt">${fmtNum(lastThresholds[i])}</span></div>`).join('');
 }
 
 function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  $('subtitle').textContent = lang === 'ar'
-    ? 'فلفل يحتاج مساعدتكم! الهدايا والتعليقات واللايكات تتحكم في اللعبة'
-    : 'Pepper needs you! Gifts, comments and likes control the game';
-  $('hint').textContent = lang === 'ar'
-    ? 'اكتبوا: يمين • شمال • اقفز • ارقص • أنقذ فلفل — والهدايا تشغّل حركات خاصة 🎁'
-    : 'Type: left • right • jump • dance • rescue — gifts trigger special moves 🎁';
+  $('lang-toggle').textContent = lang === 'ar' ? 'EN' : 'عربي';
+  $('top5-title').textContent = T().top5;
+  renderInstructions();
+  if (serverState) applyState(serverState, true);
 }
-applyTheme('candy');
+$('lang-toggle').addEventListener('click', () => {
+  lang = lang === 'ar' ? 'en' : 'ar';
+  langLocked = true;
+  localStorage.setItem('gift-disco-lang', lang);
+  audio.ensure(); audio.play('click');
+  applyLang();
+});
+
+// ---------- أفعال السيرفر ----------
+function entityFor(action) {
+  const uname = action.user || action.username || action.displayName;
+  return uname ? entities.get(uname) : null;
+}
+function celebrateEntity(e, big = false) {
+  if (!e) return;
+  e.animKind = 'celebrate';
+  e.animUntil = performance.now() + (big ? 3200 : 2000);
+  if (e.jumpY === 0) e.jumpV = big ? 5.4 : 4.4;
+  const pos = e.avatar.root.position;
+  burst(pos.x, pos.y + 2.4, pos.z, big ? 130 : 70, CONFETTI, big ? 5 : 3.8, 5, 1.9);
+}
+function perform(action) {
+  if (!action || !action.kind) return;
+  const kind = action.kind;
+  const e = entityFor(action);
+  const name = action.displayName || action.user || action.username || '';
+  audio.play(kind === 'gift' ? 'gift' : kind);
+  const goldKinds = ['levelup', 'mic', 'stage', 'battle_end', 'celebrate'];
+  if (action.label && !['camera', 'lighting', 'move', 'jump', 'battle_start', 'mic', 'stage'].includes(kind)) {
+    toast(action.label, goldKinds.includes(kind));
+  }
+  switch (kind) {
+    case 'welcome':
+      if (e) { e.spawnT = Math.min(e.spawnT, 0.15); e.landed = false; spotlightOn(e, 2, 0x69f0ff); }
+      if (!action.label && name) toast(T().welcome(name));
+      break;
+    case 'exit':
+      if (e) startExit(e);
+      break;
+    case 'levelup':
+      celebrateEntity(e, true);
+      if (e) spotlightOn(e, 3, 0xffd54f);
+      if (!action.label && name) toast(T().levelup(name, action.levelName || LEVEL_NAMES[clamp((action.level || e?.level || 2) - 1, 0, 5)]), true);
+      break;
+    case 'stage':
+      banner(action.label || (name ? T().stage(name) : '🌟'));
+      celebrateEntity(e, true);
+      if (e) spotlightOn(e, 3.5, 0xffb300);
+      break;
+    case 'mic':
+      banner(action.label || (name ? T().mic(name) : '🎤 SUPERSTAR!'));
+      celebrateEntity(e, true);
+      if (e) { spotlightOn(e, 4.5, 0xffe082); e.spinVel = 10; }
+      burst(0, STAGE_Y + 3.6, STAGE_Z, 160, [...CONFETTI, 0xffe082], 6, 5.5, 2.2);
+      break;
+    case 'dance': case 'command':
+      if (e) { e.animKind = 'dance'; e.animUntil = performance.now() + 3200; e.spinVel = Math.max(e.spinVel, 7); }
+      break;
+    case 'celebrate':
+      celebrateEntity(e, true);
+      if (e) spotlightOn(e, 3, 0xff2e93);
+      break;
+    case 'combo': {
+      const n = action.combo ?? action.count ?? e?.player?.combo;
+      if (n) floatCombo(T().combo(n));
+      celebrateEntity(e, false);
+      if (e) spotlightOn(e, 2.2, 0xff7b39);
+      break;
+    }
+    case 'spotlight':
+      if (e) { spotlightOn(e, 3.5, 0x69f0ff); e.animKind = 'dance'; e.animUntil = performance.now() + 3000; }
+      break;
+    case 'battle_start': {
+      const nameA = displayNameOf(entities.get(action.a)?.player) || action.a;
+      const nameB = displayNameOf(entities.get(action.b)?.player) || action.b;
+      banner(action.label || (nameA && nameB ? `⚔️ ${nameA} ضد ${nameB} ⚔️` : T().battleStart));
+      burst(-2.15, STAGE_Y + 2.6, STAGE_Z, 90, [0xff5252, 0xffd54f, 0xffffff], 4.4, 5, 1.9);
+      burst(2.15, STAGE_Y + 2.6, STAGE_Z, 90, [0x40c4ff, 0x69f0ff, 0xffffff], 4.4, 5, 1.9);
+      break;
+    }
+    case 'battle_end': {
+      const winnerName = displayNameOf(action.winner) || action.winner || name;
+      banner(action.label || (winnerName ? T().battleWin(winnerName) : '🏆'));
+      const w = entities.get(usernameOf(action.winner) || action.winner || action.user);
+      celebrateEntity(w || e, true);
+      if (w || e) spotlightOn(w || e, 4, 0xffe082);
+      burst(0, STAGE_Y + 4.2, STAGE_Z, 220, CONFETTI, 7, 6, 2.4);
+      break;
+    }
+    case 'vote_start':
+      if (!action.label) toast(T().voteStart);
+      break;
+    case 'vote_end':
+      burst(0, 4.5, 0, 90, CONFETTI, 5, 4.5, 1.7);
+      break;
+    case 'jump':
+      if (e && e.jumpY === 0) e.jumpV = 5.6;
+      break;
+    case 'move':
+      if (e) { if (e.jumpY === 0) e.jumpV = 3.6; e.spinVel = Math.max(e.spinVel, 6); }
+      break;
+    case 'lighting':
+      burst(0, 7.5, -3, 60, CONFETTI, 6, 2.5, 1.4);
+      if (action.label) toast(action.label);
+      break;
+    case 'gift':
+      if (e) {
+        const pos = e.avatar.root.position;
+        burst(pos.x, pos.y + 2.3, pos.z, 55, [0xffe082, 0xffd54f, 0xff2e93, 0xffffff], 3.4, 4.6, 1.5);
+        e.animKind = 'dance'; e.animUntil = performance.now() + 2400;
+      }
+      break;
+    case 'toast': case 'camera': default:
+      if (action.label && kind === 'camera') toast(action.label);
+      break;
+  }
+}
+
+// ---------- تطبيق حالة السيرفر على HUD والمشهد ----------
+let lastTop5Sig = '', lastGiftsSig = '', lastVoteSig = '', lastStarKey = '', lastGiftHeadSig = '';
+let lightingMode = 'party', lightingColor = null;
+function applyState(state, forceHud = false) {
+  if (!state) return;
+  serverState = state;
+  const cfg = state.config || {};
+  audio.applyConfig(cfg);
+  if (!langLocked && (cfg.lang === 'ar' || cfg.lang === 'en') && cfg.lang !== lang) {
+    lang = cfg.lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    $('lang-toggle').textContent = lang === 'ar' ? 'EN' : 'عربي';
+    $('top5-title').textContent = T().top5;
+    renderInstructions();
+  }
+  const th = normalizeThresholds(cfg.thresholds);
+  if (th.join(',') !== lastThresholds.join(',') || forceHud) {
+    lastThresholds = th;
+    renderInstructions();
+  }
+  if (state.lighting) {
+    lightingMode = state.lighting.mode || 'party';
+    const named = { purple: '#d500f9', gold: '#ffb300', blue: '#2979ff', pink: '#ff2e93', red: '#ff1744', green: '#00e676' };
+    lightingColor = named[state.lighting.color] || state.lighting.color || null;
+  }
+
+  syncPlayers(state.players || []);
+
+  // جولة / وقت / مرحلة
+  $('round').textContent = `${T().round} ${Math.max(1, state.round || 1)}`;
+  const tLeft = Math.max(0, Math.round(state.timeLeft || 0));
+  $('timer').textContent = `${Math.floor(tLeft / 60)}:${String(tLeft % 60).padStart(2, '0')}`;
+  $('phase').textContent = state.paused ? T().paused
+    : (T().phases[state.phase] || (state.running ? T().phases.play : T().waiting));
+
+  // أعلى داعم
+  const sup = state.topSupporter;
+  const supEl = $('topsupporter');
+  if (sup && displayNameOf(sup)) {
+    const score = sup.score ?? sup.points ?? sup.coins;
+    supEl.textContent = `${T().topSupporter}: ${displayNameOf(sup)}${score != null ? ` (${fmtNum(score)})` : ''}`;
+    supEl.classList.add('show');
+  } else supEl.classList.remove('show');
+
+  // أفضل 5
+  const top5 = [...(state.players || [])]
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).slice(0, 5);
+  const top5Sig = top5.map(p => `${p.rank}:${displayNameOf(p)}:${p.score}:${p.level}`).join('|') + lang;
+  if (top5Sig !== lastTop5Sig || forceHud) {
+    lastTop5Sig = top5Sig;
+    $('top5').classList.toggle('show', top5.length > 0);
+    $('top5-list').innerHTML = top5.map(p =>
+      `<li><span class="nm">${['🥇', '🥈', '🥉'][p.rank - 1] || `#${p.rank}`} ${esc(displayNameOf(p))}</span>` +
+      `<span class="sc">${fmtNum(p.score || 0)}</span></li>`).join('');
+  }
+
+  // آخر الهدايا
+  const gifts = (state.recentGifts || []).slice(0, 3);
+  const giftsSig = gifts.map(g => `${g.user}:${g.giftName}:${g.count}:${g.points}`).join('|');
+  if (giftsSig !== lastGiftsSig || forceHud) {
+    lastGiftsSig = giftsSig;
+    $('gifts').innerHTML = gifts.map(g =>
+      `<span class="gift-chip">🎁 <b>${esc(g.user || '')}</b> ${esc(g.giftName || '')}` +
+      `${g.count > 1 ? ` ×${g.count}` : ''}${g.points ? ` (+${fmtNum(g.points)})` : ''}</span>`).join('');
+    // هدية جديدة: احتفال صغير عند صاحبها
+    const head = gifts[0];
+    const headSig = head ? `${head.user}:${head.giftName}:${head.count}:${head.points}` : '';
+    if (head && headSig !== lastGiftHeadSig && lastGiftHeadSig !== '' && !forceHud) {
+      const e = entities.get(head.user);
+      if (e) {
+        const pos = e.avatar.root.position;
+        burst(pos.x, pos.y + 2.3, pos.z, 42, [0xffe082, 0xffd54f, 0xff2e93], 3, 4.2, 1.4);
+        e.animKind = 'dance'; e.animUntil = performance.now() + 2200;
+        audio.play('gift');
+      }
+    }
+    lastGiftHeadSig = headSig;
+  }
+
+  // تصويت
+  const vote = state.vote || {};
+  const voteEl = $('vote');
+  if (vote.active) {
+    voteEl.classList.add('show');
+    $('vote-q').textContent = vote.question ? `🗳️ ${vote.question}` : T().vote;
+    $('vote-timer').textContent = vote.secondsLeft != null ? `(${vote.secondsLeft})` : '';
+    const opts = vote.options || [];
+    const voteSig = opts.map(o => `${o.id}:${o.label}:${o.votes}`).join('|');
+    if (voteSig !== lastVoteSig || forceHud) {
+      lastVoteSig = voteSig;
+      const total = Math.max(1, opts.reduce((s, o) => s + (o.votes || 0), 0));
+      $('vote-opts').innerHTML = opts.map((o, i) =>
+        `<div class="vopt"><div class="fill" style="width:${((o.votes || 0) / total) * 100}%"></div>` +
+        `<span>${i + 1} — ${esc(o.label)}</span><span>${o.votes || 0}</span></div>`).join('');
+    }
+  } else voteEl.classList.remove('show');
+
+  // معركة
+  const battle = state.battle || {};
+  const bb = $('battlebar');
+  if (battle.active) {
+    bb.classList.add('show');
+    const fmtSide = (s, name, votes) => {
+      const n = name || displayNameOf(s);
+      const sc = votes ?? ((s && typeof s === 'object') ? (s.score ?? s.points) : null);
+      return n + (sc != null ? ` (${fmtNum(sc)})` : '');
+    };
+    $('battle-a').textContent = `🔴 ${fmtSide(battle.a, battle.aName, battle.votes?.a)}`;
+    $('battle-b').textContent = `${fmtSide(battle.b, battle.bName, battle.votes?.b)} 🔵`;
+    $('battle-timer').textContent = battle.secondsLeft != null ? `⏱️ ${battle.secondsLeft}` : '';
+  } else bb.classList.remove('show');
+
+  // النجم على الشاشة العملاقة
+  const star = starDisplay(state);
+  const starKey = star ? `${star.name}:${star.level}` : '';
+  if (starKey !== lastStarKey) {
+    lastStarKey = starKey;
+    drawScreen(star?.name || null, star?.level || 0, beatFloat);
+  }
+  // مايك الحامل يختفي عندما يمسكه الـ SUPERSTAR
+  const superstarOnStage = (state.players || []).some(p => (p.level || 0) >= 6 && p.location === 'stage');
+  micHeadGroup.visible = !superstarOnStage;
+
+  // حالة TikTok — صادقة دائمًا
+  const status = state.tiktok?.status || 'demo';
+  const dot = $('conndot'), txt = $('conntext');
+  dot.className = status === 'connected' ? 'connected'
+    : status === 'connecting' ? 'connecting'
+    : status === 'error' ? 'error' : '';
+  txt.textContent = status === 'connected' ? T().connected
+    : status === 'connecting' ? T().connecting
+    : status === 'error' ? T().disconnected
+    : T().demo;
+}
+
+// ---------- الكاميرات ----------
+const CAMS = {
+  club:       { pos: new THREE.Vector3(0, 9.5, 26),    look: new THREE.Vector3(0, 2.0, -2.5) },
+  dancefloor: { pos: new THREE.Vector3(0, 5.6, 16.5),  look: new THREE.Vector3(0, 1.4, -1.5) },
+  star:       { pos: new THREE.Vector3(3.6, 4.4, 3.2), look: new THREE.Vector3(0, 2.6, STAGE_Z) },
+  dj:         { pos: new THREE.Vector3(-0.4, 3.8, -0.6), look: new THREE.Vector3(-3.55, STAGE_Y + 1.7, STAGE_Z - 0.8) },
+  crowd:      { pos: new THREE.Vector3(7.5, 4.6, 13), look: new THREE.Vector3(-2.2, 1.3, 0.2) },
+};
+let camMode = 'club';
+function updateCamera(t, dt) {
+  const mode = serverState?.camera?.mode;
+  if (mode && CAMS[mode]) camMode = mode;
+  const cam = CAMS[camMode];
+  camGoalPos.copy(cam.pos);
+  camGoalTarget.copy(cam.look);
+  if (camMode === 'club') { // نبض وتمايل خفيف مع الإيقاع
+    camGoalPos.y += beatPulse * 0.14;
+    camGoalPos.x += Math.sin(t * 0.45) * 0.4;
+  } else if (camMode === 'dancefloor') {
+    camGoalPos.x += Math.sin(t * 0.6) * 0.7;
+    camGoalPos.y += beatPulse * 0.08;
+  } else if (camMode === 'star') {
+    camGoalPos.x += Math.sin(t * 0.5) * 0.55;
+  }
+  const k = 1 - Math.exp(-2.1 * dt);
+  camera.position.lerp(camGoalPos, k);
+  camTarget.lerp(camGoalTarget, k);
+  camera.lookAt(camTarget);
+}
+
+// ---------- حلقة الرسم ----------
+const clock = new THREE.Clock();
+let elapsed = 0, frames = 0, fpsTimer = 0, tileFrame = 0, screenTimer = 0;
+const tileColorTmp = new THREE.Color();
+const discoColorTmp = new THREE.Color();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  const t = elapsed;
+  beatFloat = t * BPM / 60;
+  const beatFrac = beatFloat % 1;
+  beatPulse = Math.exp(-beatFrac * 4.2);
+  const chill = lightingMode === 'chill' || lightingMode === 'calm';
+  const strobe = lightingMode === 'strobe';
+  const motionMul = chill ? 0.35 : 1;
+
+  // FPS (عرض خارج OBS + إرسال للسيرفر)
+  frames++; fpsTimer += dt;
+  if (fpsTimer >= 1) {
+    const fps = Math.round(frames / fpsTimer);
+    if (!OBS) $('fps').textContent = `${fps} FPS${LITE ? ' · lite' : ''}`;
+    if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'fps', fps }));
+    frames = 0; fpsTimer = 0;
+  }
+
+  // بلاطات الرقص تنبض مع الإيقاع وتتبدل ألوانها كل نبضة
+  tileFrame++;
+  if (!LITE || tileFrame % 2 === 0) {
+    const beatIdx = Math.floor(beatFloat);
+    for (let i = 0; i < tilePos.length; i++) {
+      const tp = tilePos[i];
+      const wave = 0.5 + 0.5 * Math.sin(beatFloat * Math.PI - (tp.ix + tp.iz) * 0.55);
+      const bright = (0.32 + 0.68 * wave) * (strobe ? (beatFrac < 0.18 ? 1.25 : 0.55) : 1);
+      tileColorTmp.copy(TILE_PALETTE[(tp.ix + tp.iz + beatIdx) % TILE_PALETTE.length])
+        .multiplyScalar(chill ? bright * 0.55 : bright);
+      tileMesh.setColorAt(i, tileColorTmp);
+    }
+    if (tileMesh.instanceColor) tileMesh.instanceColor.needsUpdate = true;
+  }
+
+  // كرة الديسكو + إضاءتها الملونة
+  discoBallGroup.userData.ball.rotation.y += dt * 0.55 * motionMul;
+  discoBallGroup.position.y = 8.6 + Math.sin(t * 0.8) * 0.12;
+  discoColorTmp.setHSL((t * 0.06) % 1, 0.85, 0.65);
+  discoLight.color.copy(discoColorTmp);
+  discoLight.intensity = (chill ? 38 : 62) + beatPulse * 46;
+  pinkLight.intensity = 70 + beatPulse * 55;
+  cyanLight.intensity = 70 + (1 - beatPulse) * 55;
+  stageLight.intensity = strobe ? 180 + beatPulse * 260 : 240 + beatPulse * 70;
+  if (lightingColor) {
+    try {
+      pinkLight.color.set(lightingColor);
+      stageLight.color.set(lightingColor);
+    } catch { /* لون غير صالح من السيرفر */ }
+  }
+
+  // moving heads + كشافات حقيقية
+  for (const h of movingHeads) {
+    h.pivot.rotation.x = -0.62 + Math.sin(t * h.speed * motionMul + h.phase) * 0.34;
+    h.pivot.rotation.z = Math.sin(t * h.speed * 0.8 * motionMul + h.phase * 1.7) * 0.62;
+    h.beam.material.opacity = (LITE ? 0.09 : 0.12) + beatPulse * 0.07;
+  }
+  realSpots.forEach((s, i) => {
+    s.target.position.set(Math.sin(t * 0.7 * motionMul + i * 2.4) * 4.2, 0.4,
+      1.5 + Math.cos(t * 0.55 * motionMul + i * 1.8) * 3.4);
+  });
+
+  // ليزر
+  for (const l of lasers) {
+    const front = l.pivot.position.z > 0;
+    l.pivot.rotation.x = (front ? -0.85 : 0.85) + Math.sin(t * 1.15 * motionMul + l.phase) * 0.3;
+    l.pivot.rotation.z = l.dir * 0.45 + Math.cos(t * 0.9 * motionMul + l.phase) * 0.38;
+  }
+
+  // نيون وأعمدة تنبض
+  neonStrips.forEach((s, i) => { s.material.emissiveIntensity = 1.25 + Math.sin(t * 2.4 + i * 1.3) * 0.45 + beatPulse * 0.4; });
+  pillars.forEach((p, i) => { p.material.emissiveIntensity = 1.0 + beatPulse * 0.8 * ((i % 2) ? 1 : 0.4); });
+  stageTrim.material.emissiveIntensity = 1.4 + beatPulse * 0.9;
+  micRing.material.emissiveIntensity = 1.1 + beatPulse * 1.1;
+
+  // سماعات تنبض مع الباس
+  const coneScale = 1 + beatPulse * 0.13;
+  speakerCones.forEach(c => c.scale.set(coneScale, coneScale, 1));
+
+  // DJ يرقص ويخدش الأسطوانات
+  const djBob = Math.abs(Math.sin(beatFloat * Math.PI));
+  dj.position.y = djBob * 0.09;
+  dj.rotation.y = Math.sin(t * 0.9) * 0.22;
+  djParts.armR.rotation.x = -0.95 + Math.sin(t * 7.5) * 0.28; // scratch
+  djParts.armR.rotation.z = 0.45;
+  djParts.armL.rotation.z = (beatFloat % 8) < 1 ? -2.6 : -0.55 - djBob * 0.4;
+  djParts.armL.rotation.x = -0.3;
+  djParts.head.rotation.z = Math.sin(beatFloat * Math.PI) * 0.14;
+  for (const key of Object.keys(djGroup.userData)) {
+    if (key.startsWith('platter')) djGroup.userData[key].rotation.y += dt * 3.4;
+  }
+
+  // دخان ينجرف
+  for (const s of smokes) {
+    s.sp.position.x += s.vx * dt;
+    s.sp.position.y += Math.sin(t * 0.5 + s.phase) * dt * 0.12;
+    if (s.sp.position.x > 7) s.sp.position.x = -7;
+    if (s.sp.position.x < -7) s.sp.position.x = 7;
+  }
+
+  // شاشة عملاقة: إيكولايزر متحرك (إعادة رسم محدودة المعدل)
+  screenTimer += dt;
+  if (screenTimer > (LITE ? 0.32 : 0.17)) {
+    screenTimer = 0;
+    const star = starDisplay(serverState);
+    drawScreen(star?.name || null, star?.level || 0, beatFloat);
+  }
+
+  // الشخصيات
+  for (const e of [...entities.values()]) animateEntity(e, t, dt);
+
+  // أشعة spotlight تتبع أصحابها
+  const now = performance.now();
+  for (const s of spotBeams) {
+    if (!s.entity || now > s.until) { s.beam.visible = false; continue; }
+    const pos = s.entity.avatar.root.position;
+    s.beam.visible = true;
+    s.beam.position.set(pos.x * 0.55, 9.3, pos.z - 1.6);
+    s.beam.lookAt(pos.x, pos.y + 0.6, pos.z);
+    s.beam.rotateX(-Math.PI / 2);
+    s.beam.scale.set(0.85, 0.8, 0.85);
+    s.beam.material.opacity = 0.2 * clamp((s.until - now) / 700, 0, 1);
+  }
+
+  updateParticles(dt, t);
+  updateNotes(dt, t);
+  updateCamera(t, dt);
+  renderer.render(scene, camera);
+}
 
 // ---------- WebSocket ----------
 let ws;
@@ -862,287 +1725,12 @@ function connectWS() {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'state') applyState(msg.state);
       if (msg.type === 'action') perform(msg.action);
-    } catch { /* تجاهل */ }
+    } catch { /* تجاهل الرسائل التالفة */ }
   };
   ws.onclose = () => setTimeout(connectWS, 2000);
   ws.onerror = () => ws.close();
 }
+applyLang();
 connectWS();
-fetch('/api/state').then(r => r.json()).then(applyState).catch(() => {});
-
-// اختصارات لوحة مفاتيح للتجربة المحلية
-addEventListener('keydown', e => {
-  const map = { ArrowLeft: 'move_left', ArrowRight: 'move_right', ' ': 'jump', d: 'dance', h: 'heart' };
-  if (map[e.key]) perform({ kind: map[e.key], duration: 4 });
-});
-
-// ---------- حلقة اللعب ----------
-const clock = new THREE.Clock();
-let elapsed = 0, frames = 0, fpsTimer = 0, blinkTimer = 2;
-
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  elapsed += dt;
-  const t = elapsed;
-
-  // FPS → admin
-  frames++; fpsTimer += dt;
-  if (fpsTimer >= 1) {
-    if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'fps', fps: frames / fpsTimer }));
-    frames = 0; fpsTimer = 0;
-  }
-
-  // بلاطات متموجة وديكور حي
-  for (const tile of tiles) tile.position.y = -0.45 + Math.sin(t * 2.1 + tile.userData.phase) * 0.055;
-  clouds.forEach((c, i) => { c.position.x += dt * (0.22 + i * 0.05); if (c.position.x > 19) c.position.x = -19; });
-  balloons.forEach(b => { b.g.position.y = b.baseY + Math.sin(t * 1.3 + b.phase) * 0.35; b.g.rotation.z = Math.sin(t + b.phase) * 0.09; });
-  portal.rotation.z += dt * 1.6; portal2.rotation.z -= dt * 1.6;
-  portalCore.material.opacity = 0.35 + Math.sin(t * 4) * 0.15;
-  rimRing.rotation.z += dt * 0.15;
-  platforms.forEach((pf, i) => { if (pf.group.position.y !== undefined && !pf.bounce) pf.group.position.y = pf.baseY + Math.sin(t * 1.4 + i * 1.3) * 0.09; });
-  sunGlow.scale.setScalar(1 + Math.sin(t * 2) * 0.06);
-
-  // مطرقة: تأرجح خفيف دائم + ضربة عند الحدث
-  if (hammerSwing > 0) {
-    hammerSwing += dt / 1.15;
-    const k = hammerSwing;
-    hammerArm.rotation.z = k < 0.42
-      ? -0.25 - Math.sin((k / 0.42) * Math.PI * 0.5) * 0.75          // رفع
-      : k < 0.58 ? -1.0 + ((k - 0.42) / 0.16) * 2.15                  // ضرب سريع نحو فلفل
-      : 1.15 - Math.sin(Math.min(1, (k - 0.58) / 0.42) * Math.PI * 0.5) * 1.4; // عودة
-    if (k >= 0.56 && k - dt / 1.15 < 0.56) {
-      P.squash = 1; camShake = Math.max(camShake, 0.35);
-      burst(P.x, 0.4, P.z, 34, [0xffe082, 0xffffff, 0xffab91], 3.6, 2.4, 0.9);
-      audio.play('hammer');
-      toast('🔨 المطرقة سحقت فلفل!');
-    }
-    if (k >= 1) { hammerSwing = 0; hammerArm.rotation.z = -0.25; }
-  } else {
-    hammerArm.rotation.z = -0.25 + Math.sin(t * 1.15) * 0.14;
-  }
-
-  // دلو ماء
-  if (bucketDrop > 0) {
-    bucketDrop += dt / 1.5;
-    const k = bucketDrop;
-    if (k < 0.38) bucket.position.y = 8.6 - (k / 0.38) ** 2 * 4.6;
-    else if (k < 0.5) {
-      bucket.rotation.z = Math.PI * 0.92;
-      if (k - dt / 1.5 < 0.38) {
-        burst(P.x, P.y + 3.6, P.z, 130, [0x4fc3f7, 0x81d4fa, 0xe1f5fe], 3.2, 1.2, 1.15, -11);
-        startAnim('wet', 1.6);
-        toast('🪣 دلو ماء على فلفل!');
-      }
-    } else {
-      bucket.rotation.z = Math.PI * 0.92 * (1 - (k - 0.5) / 0.5);
-      bucket.position.y = 4 + ((k - 0.5) / 0.5) * 4.6;
-    }
-    if (k >= 1) { bucketDrop = 0; bucket.position.set(-4.3, 8.6, -0.6); bucket.scale.setScalar(0.92); bucket.rotation.z = 0; }
-  } else {
-    bucket.position.y = 8.6 + Math.sin(t * 1.2) * 0.18;
-    bucket.rotation.z = Math.sin(t * 0.9) * 0.07;
-  }
-
-  // صندوق مفاجأة
-  if (giftAnim > 0) {
-    giftAnim += dt / 1.5;
-    const k = giftAnim;
-    if (k < 0.55) giftBox.position.y = 9.5 - (k / 0.55) ** 2 * 9.3;
-    else {
-      giftBox.position.y = 0.2 + Math.abs(Math.sin((k - 0.55) * 9)) * 0.25;
-      giftLid.position.y = 1.2 + (k - 0.55) * 3.2;
-      giftLid.rotation.z = (k - 0.55) * 2.4;
-      if (k - dt / 1.5 < 0.55) burst(giftBox.position.x, 1.6, 1.6, 90, CONFETTI, 4.5, 4.5, 1.5);
-    }
-    giftBox.rotation.y += dt * 2.2;
-    if (k >= 1) { giftAnim = 0; giftBox.visible = false; giftLid.position.y = 1.2; giftLid.rotation.z = 0; }
-  }
-
-  // فيزياء فلفل
-  P.x += (P.targetX - P.x) * Math.min(1, dt * 5.5);
-  const gy = groundYAt(P.x, P.z);
-  P.vy -= 26 * dt;
-  P.y += P.vy * dt;
-  if (P.y <= gy) {
-    if (!P.grounded && P.vy < -7) {
-      P.squash = Math.min(1, -P.vy / 16);
-      burst(P.x, gy + 0.2, P.z, 12, [0xffffff, 0xffe082], 1.8, 1.2, 0.6);
-      // نطّاطة؟
-      const pad = platforms.find(pf => pf.bounce && Math.abs(P.x - pf.x) < 0.95);
-      if (pad) { P.vy = 13.5; audio.play('jump'); }
-    }
-    if (P.vy <= 0 && !(platforms.some(pf => pf.bounce && Math.abs(P.x - pf.x) < 0.95) && P.vy > 0)) {
-      P.y = gy; if (P.vy < 0) P.vy = 0; P.grounded = true;
-    } else P.grounded = false;
-  } else P.grounded = false;
-
-  // حركة فلفل
-  P.squash = Math.max(0, P.squash - dt * 3.2);
-  const squashY = 1 - P.squash * 0.42;
-  const squashXZ = 1 + P.squash * 0.3;
-  pepper.position.set(P.x, P.y, P.z);
-  // فلفل يرقص دائمًا على الموسيقى ما لم توجد حركة أخرى
-  let rotY = Math.sin(t * 4.5) * 0.85 + (P.targetX - P.x) * 0.14;
-  let bobY = Math.abs(Math.sin(t * 9)) * 0.42;
-  let armSwingL = -2.7 + Math.sin(t * 11) * 0.75, armSwingR = 2.7 - Math.cos(t * 11) * 0.75;
-  let legSwing = Math.sin(t * 9) * 0.85, bodyTilt = Math.sin(t * 9) * 0.13;
-  const moving = Math.abs(P.targetX - P.x) > 0.12;
-  if (moving && P.grounded) {
-    legSwing = Math.sin(t * 15) * 0.75;
-    armSwingL = Math.sin(t * 15) * 0.8; armSwingR = -Math.sin(t * 15) * 0.8;
-    bobY = Math.abs(Math.sin(t * 15)) * 0.14;
-    bodyTilt = (P.targetX - P.x) * 0.05;
-  }
-  if (!P.grounded) { armSwingL = -2.5; armSwingR = 2.5; legSwing = 0.4; }
-
-  if (P.anim) {
-    P.animT += dt;
-    const k = P.animT, total = P.animDur;
-    if (k >= total) P.anim = null;
-    else if (P.anim === 'dance') {
-      bobY = Math.abs(Math.sin(k * 9)) * 0.42;
-      rotY = Math.sin(k * 4.5) * 0.85;
-      armSwingL = -2.7 + Math.sin(k * 11) * 0.75;
-      armSwingR = 2.7 - Math.cos(k * 11) * 0.75;
-      legSwing = Math.sin(k * 9) * 0.85;
-      bodyTilt = Math.sin(k * 9) * 0.13;
-      if (Math.random() < dt * 2.2) burst(P.x, P.y + 3.6, P.z, 16, CONFETTI, 2.6, 2.6, 1.1);
-    } else if (P.anim === 'heart' || P.anim === 'celebrate') {
-      rotY = k * 5.2;
-      armSwingL = -2.9; armSwingR = 2.9;
-      bobY = Math.abs(Math.sin(k * 8)) * 0.2;
-    } else if (P.anim === 'king') {
-      bodyTilt = Math.sin(Math.min(1, k / total) * Math.PI) * 0.34; // انحناءة ملكية
-      armSwingR = 2.6 + Math.sin(k * 6) * 0.4; // تلويح
-      armSwingL = -0.5;
-      bobY = Math.abs(Math.sin(k * 5)) * 0.1;
-    } else if (P.anim === 'cinematic') {
-      rotY = k * 3.4;
-      armSwingL = -2.9; armSwingR = 2.9;
-      bobY = Math.sin(k * 3) * 0.22 + 0.25;
-      if (Math.random() < dt * 5) burst(P.x + (Math.random() - 0.5) * 5, 4.5 + Math.random() * 3, P.z - 1, 30, CONFETTI, 3.4, 1.4, 1.5, -4);
-    } else if (P.anim === 'banana') {
-      rotY = k * 12;
-      bodyTilt = Math.sin(k * 10) * 0.55;
-      armSwingL = -3 + Math.sin(k * 16) * 0.6;
-      armSwingR = 3 - Math.cos(k * 16) * 0.6;
-      bobY = Math.abs(Math.sin(k * 7)) * 0.3;
-    } else if (P.anim === 'wet') {
-      rotY = Math.sin(k * 26) * 0.16; // اهتزاز من البلل
-      bodyTilt = Math.sin(k * 22) * 0.07;
-      armSwingL = -1.4; armSwingR = 1.4;
-      if (Math.random() < dt * 9) burst(P.x, P.y + 2.6, P.z, 5, [0x81d4fa], 2.6, 1.6, 0.6, -9);
-    } else if (P.anim === 'jump') {
-      armSwingL = -2.7; armSwingR = 2.7;
-    }
-  }
-  pepper.rotation.set(bodyTilt * 0.4, rotY, bodyTilt);
-  pepper.position.y = P.y + (P.grounded ? bobY : 0);
-  pepper.scale.set(squashXZ, squashY, squashXZ);
-  armL.rotation.z = armSwingL * 0.55;
-  armR.rotation.z = armSwingR * 0.55;
-  legL.rotation.x = legSwing;
-  legR.rotation.x = -legSwing;
-  // رمش
-  blinkTimer -= dt;
-  const blink = blinkTimer < 0.12 ? 0.12 : 1;
-  if (blinkTimer <= 0) blinkTimer = 1.8 + Math.random() * 2.4;
-  eyeL.scale.y = blink; eyeR.scale.y = blink;
-  // تاج
-  if (crown.visible && performance.now() > P.kingUntil) crown.visible = false;
-  if (crown.visible) crown.rotation.y += dt * 1.4;
-
-  // الزعيم
-  if (boss.visible) {
-    bossBaseY += (bossTargetY - bossBaseY) * Math.min(1, dt * 4.5);
-    const bt = t;
-    let bBob = Math.sin(bt * 1.9) * 0.14;
-    let bArmL = Math.sin(bt * 1.9) * 0.28, bArmR = -Math.sin(bt * 1.9) * 0.28;
-    let bRotZ = Math.sin(bt * 1.4) * 0.035, bRotX = 0, bHeadTilt = Math.sin(bt * 1.7) * 0.07;
-    const mood = serverState?.boss?.mood;
-    if (bossAnim) {
-      bossAnimT += dt;
-      const k = bossAnimT;
-      if (bossAnim === 'hit') {
-        bRotZ = Math.sin(k * 26) * 0.09 * Math.max(0, 1 - k * 2.4);
-        bHeadTilt = Math.sin(k * 22) * 0.16;
-        bossBelly.scale.set(1.12 + Math.sin(k * 18) * 0.05, 1.05, 0.95);
-        if (k > 0.55) { bossAnim = null; bossBelly.scale.set(1.12, 1.05, 0.95); }
-      } else if (bossAnim === 'spawn') {
-        bArmL = -2.6; bArmR = 2.6;
-        bBob = Math.abs(Math.sin(k * 6)) * 0.4;
-        if (k > 1.4) bossAnim = null;
-      } else if (bossAnim === 'defeat') {
-        const fall = Math.min(1, k / 1.1);
-        bRotX = -fall * Math.PI / 2.15;
-        bossBaseY = -0.2 - fall * 0.4;
-        bArmL = -2.9; bArmR = 2.9;
-        if (k > 4.6) { boss.visible = false; bossVisible = false; boss.rotation.set(0, 0, 0); bossBaseY = -9; bossTargetY = -9; bossAnim = null; }
-      } else if (bossAnim === 'win') {
-        bBob = Math.abs(Math.sin(k * 7)) * 0.55; // رقصة فوز + ضحك
-        bArmL = -2.8 + Math.sin(k * 9) * 0.5; bArmR = 2.8 - Math.cos(k * 9) * 0.5;
-        bHeadTilt = Math.sin(k * 8) * 0.18;
-        if (k > 5) { bossAnim = null; bossTargetY = -9; bossVisible = false; }
-      }
-    } else if (mood === 'angry' && serverState?.boss?.active) {
-      bArmL = -1.7 + Math.sin(bt * 7) * 0.45;
-      bArmR = 1.7 - Math.cos(bt * 7) * 0.45;
-      bBob = Math.abs(Math.sin(bt * 5.2)) * 0.24;
-      if (Math.random() < dt * 0.7) audio.play('boss_hit');
-    }
-    if (bossAnim !== 'defeat') boss.rotation.set(bRotX, Math.sin(bt * 0.8) * 0.1 - 0.12, bRotZ);
-    else boss.rotation.x = bRotX;
-    boss.position.x = 3.1;
-    boss.position.y = bossBaseY + (bossAnim === 'defeat' ? 0 : bBob);
-    bossArmL.rotation.z = bArmL * 0.6;
-    bossArmR.rotation.z = bArmR * 0.6;
-    bossHead.rotation.z = bHeadTilt;
-    bossBelly.position.y = 2.5 + Math.sin(bt * 2.3) * 0.05; // تنفس الكرش
-    if (bossBaseY < -8.5 && !bossVisible) boss.visible = false;
-  }
-
-  // قلوب
-  for (const h of hearts) {
-    if (h.life <= 0) continue;
-    h.age += dt;
-    if (h.age >= h.life) { h.life = 0; h.mesh.visible = false; continue; }
-    h.mesh.position.y += dt * 1.7;
-    h.mesh.position.x += (h.vx + Math.sin(t * 5 + h.mesh.position.y) * 0.4) * dt;
-    h.mesh.rotation.y += dt * 3;
-    const s = Math.min(1, (h.life - h.age) / 0.4);
-    h.mesh.scale.setScalar(Math.max(0.01, s * (h.baseScale || 0.7)));
-  }
-
-  // موجة طاقة
-  if (shockAge < 1.1) {
-    shockAge += dt;
-    const k = shockAge / 1.1;
-    shockwave.scale.setScalar(0.5 + k * 8.5);
-    shockwave.material.opacity = 0.85 * (1 - k);
-  } else shockwave.material.opacity = 0;
-
-  updateParticles(dt);
-  updateRockets(dt);
-
-  // كاميرا: تنفس + زوم سينمائي + اهتزاز
-  camZoom = Math.max(0, camZoom - dt * 0.16);
-  camShake = Math.max(0, camShake - dt * 1.6);
-  const zoomK = P.anim === 'cinematic' ? Math.min(1, camZoom + dt * 2) : camZoom;
-  const targetZ = CAM_HOME.z - zoomK * 5.4;
-  const targetY = CAM_HOME.y - zoomK * 1.5 + Math.sin(t * 0.55) * 0.22;
-  camera.position.x += ((P.x * 0.16 + Math.sin(t * 0.4) * 0.35) - camera.position.x) * Math.min(1, dt * 2.2);
-  camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 2.2);
-  camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 2.2);
-  if (camShake > 0) {
-    camera.position.x += (Math.random() - 0.5) * camShake * 0.5;
-    camera.position.y += (Math.random() - 0.5) * camShake * 0.5;
-  }
-  camera.lookAt(P.x * 0.22, 3.35, 0);
-
-  renderer.render(scene, camera);
-}
+fetch('/api/state').then(r => r.json()).then(s => applyState(s?.state || s)).catch(() => {});
 animate();
-
-// للاختبار البصري الآلي
-window.__giftMadness = { perform, scene, pepper, boss, renderer };

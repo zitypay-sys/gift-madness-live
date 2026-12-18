@@ -1,408 +1,185 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GIFT MADNESS LIVE — لوحة التحكم</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIFT DISCO LIVE — لوحة الإدارة</title>
 <style>
-  :root{
-    --bg:#0a0a0c; --bg2:#121216; --card:#17171d; --card2:#1d1d25;
-    --border:#2c2c38; --gold:#f5c542; --gold2:#d9a51f; --red:#e63946;
-    --red2:#c1272d; --text:#f2f0e9; --muted:#a7a5ad; --green:#3ddc84;
-    --amber:#ffb020; --radius:14px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{
-    font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);
-    min-height:100vh;line-height:1.55;
-    background-image:
-      radial-gradient(700px 380px at 85% -80px, rgba(230,57,70,.20), transparent 65%),
-      radial-gradient(700px 380px at 8% -60px, rgba(245,197,66,.13), transparent 65%);
-  }
-  a{color:var(--gold)}
-  .wrap{max-width:1280px;margin:0 auto;padding:18px 16px 48px}
-
-  /* ===== Header ===== */
-  header{
-    display:flex;flex-wrap:wrap;align-items:center;gap:14px;
-    padding:18px 20px;border:1px solid var(--border);border-radius:var(--radius);
-    background:linear-gradient(135deg,#1a1214,#14141a 55%,#191510);
-    box-shadow:0 10px 30px rgba(0,0,0,.45);
-  }
-  .logo{font-size:2.1rem;line-height:1}
-  .title-box{flex:1 1 260px;min-width:220px}
-  h1{font-size:1.55rem;letter-spacing:.5px}
-  h1 .gold{color:var(--gold)} h1 .red{color:var(--red)}
-  .subtitle{color:var(--muted);font-size:.92rem}
-  .head-stats{display:flex;flex-wrap:wrap;gap:10px}
-  .pill{
-    display:flex;align-items:center;gap:8px;background:var(--card2);
-    border:1px solid var(--border);border-radius:999px;padding:7px 14px;font-size:.92rem;
-  }
-  .pill b{color:var(--gold);font-variant-numeric:tabular-nums}
-  .dot{width:11px;height:11px;border-radius:50%;background:#777;flex:none}
-  .dot.connected{background:var(--green);box-shadow:0 0 10px var(--green)}
-  .dot.connecting{background:var(--amber);box-shadow:0 0 10px var(--amber);animation:pulse 1s infinite}
-  .dot.error{background:var(--red);box-shadow:0 0 10px var(--red)}
-  .dot.disconnected{background:#777}
-  @keyframes pulse{50%{opacity:.35}}
-
-  /* ===== Live status strip ===== */
-  .status-strip{
-    margin-top:14px;display:grid;gap:12px;
-    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
-  }
-  .meter{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:13px 16px}
-  .meter .lbl{color:var(--muted);font-size:.85rem;display:flex;justify-content:space-between;gap:8px}
-  .meter .lbl b{color:var(--text);font-variant-numeric:tabular-nums}
-  .bar{height:12px;background:#26262f;border-radius:99px;overflow:hidden;margin-top:8px}
-  .bar>i{display:block;height:100%;width:0;border-radius:99px;transition:width .45s ease}
-  .bar.energy>i{background:linear-gradient(90deg,var(--gold2),var(--gold))}
-  .bar.boss>i{background:linear-gradient(90deg,var(--red2),var(--red))}
-  .big-val{font-size:1.35rem;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
-  .vote-opt{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:.93rem}
-  .vote-opt b{color:var(--gold)}
-
-  /* ===== Layout / cards ===== */
-  .grid{margin-top:14px;display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
-  .card{
-    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
-    padding:18px;box-shadow:0 6px 18px rgba(0,0,0,.35);grid-column:span 6;
-  }
-  .card.wide{grid-column:span 12}
-  .card h2{font-size:1.12rem;color:var(--gold);margin-bottom:4px;display:flex;align-items:center;gap:8px}
-  .card .hint{color:var(--muted);font-size:.88rem;margin-bottom:12px}
-  @media(max-width:900px){.card{grid-column:span 12}}
-
-  /* ===== Buttons & forms ===== */
-  .btns{display:flex;flex-wrap:wrap;gap:9px}
-  button{
-    font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;
-    border:1px solid var(--border);border-radius:10px;padding:9px 16px;
-    background:var(--card2);color:var(--text);transition:transform .08s,filter .15s,background .15s;
-  }
-  button:hover{filter:brightness(1.18)}
-  button:active{transform:scale(.97)}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:linear-gradient(135deg,var(--red),var(--red2));border-color:#8f1d24;color:#fff}
-  button.gold{background:linear-gradient(135deg,var(--gold),var(--gold2));border-color:#8a6a10;color:#231a02}
-  button.ghost{background:transparent}
-  button.small{padding:6px 11px;font-size:.87rem}
-  button.danger{color:#ff8b93;border-color:#5c2229}
-  .fields{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:13px}
-  label.f{display:flex;flex-direction:column;gap:5px;font-size:.88rem;color:var(--muted)}
-  input,select,textarea{
-    font-family:inherit;font-size:.97rem;color:var(--text);background:#101016;
-    border:1px solid var(--border);border-radius:9px;padding:9px 11px;width:100%;
-  }
-  input:focus,select:focus,textarea:focus{outline:2px solid rgba(245,197,66,.55);border-color:var(--gold2)}
-  input[type=color]{padding:3px;height:42px;cursor:pointer}
-  input[type=range]{padding:0;accent-color:var(--gold);height:42px;cursor:pointer}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:13px}
-  .switch{display:flex;align-items:center;gap:9px;font-size:.95rem;cursor:pointer;user-select:none}
-  .switch input{width:20px;height:20px;accent-color:var(--red);cursor:pointer}
-  .note{
-    margin-top:12px;padding:11px 13px;border-radius:10px;font-size:.9rem;
-    background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.35);color:#f3dd9d;
-  }
-  .note.red{background:rgba(230,57,70,.09);border-color:rgba(230,57,70,.45);color:#ffb3ba}
-  .err-text{color:#ff8b93;font-size:.9rem;word-break:break-word}
-  code{background:#0d0d11;border:1px solid var(--border);border-radius:6px;padding:1px 7px;direction:ltr;display:inline-block}
-
-  /* ===== Tables & lists ===== */
-  .table-wrap{overflow-x:auto;margin-top:6px}
-  table{width:100%;border-collapse:collapse;min-width:620px}
-  th,td{padding:8px 7px;text-align:right;border-bottom:1px solid var(--border);vertical-align:middle}
-  th{color:var(--muted);font-size:.85rem;font-weight:600}
-  td input,td select{padding:7px 9px;font-size:.92rem}
-  .stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
-  .stat{background:var(--card2);border:1px solid var(--border);border-radius:11px;padding:11px;text-align:center}
-  .stat .n{font-size:1.45rem;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
-  .stat .t{color:var(--muted);font-size:.83rem}
-  ul.plain{list-style:none}
-  .sup-item{display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border)}
-  .sup-item:last-child{border-bottom:none}
-  .sup-item .coins{color:var(--gold);font-weight:700;white-space:nowrap}
-  .sup-item .gifts{color:var(--muted);font-size:.86rem}
-  .events{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
-  .ev{display:flex;gap:9px;padding:7px 6px;border-bottom:1px solid #23232d;font-size:.92rem;align-items:baseline}
-  .ev:last-child{border-bottom:none}
-  .ev time{color:var(--muted);font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .ev .tag{
-    flex:none;font-size:.74rem;font-weight:700;border-radius:99px;padding:1px 9px;
-    background:#26262f;color:var(--gold);border:1px solid var(--border);
-  }
-  .ev .who{color:#ffb3ba;font-weight:600}
-  .empty{color:var(--muted);padding:14px 4px;text-align:center;font-size:.93rem}
-  ol.steps{margin:8px 20px 0 0;color:var(--muted);font-size:.93rem;display:grid;gap:5px}
-  ol.steps b{color:var(--text)}
-  .obs-url{direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:.92rem}
-
-  /* ===== Toasts ===== */
-  #toasts{position:fixed;bottom:18px;inset-inline-start:18px;z-index:99;display:flex;flex-direction:column;gap:9px;max-width:min(92vw,420px)}
-  .toast{
-    background:#1e1e27;border:1px solid var(--border);border-inline-start:4px solid var(--gold);
-    border-radius:11px;padding:11px 15px;font-size:.93rem;box-shadow:0 10px 26px rgba(0,0,0,.55);
-    animation:slidein .25s ease;
-  }
-  .toast.ok{border-inline-start-color:var(--green)}
-  .toast.err{border-inline-start-color:var(--red)}
-  @keyframes slidein{from{opacity:0;transform:translateY(10px)}}
-  footer{margin-top:20px;text-align:center;color:var(--muted);font-size:.87rem}
+  :root{--bg:#0d0618;--card:#1b0f33;--card2:#241245;--txt:#f5efff;--mut:#b9a8e8;--acc:#ff2ea6;--acc2:#22d3ee;--gold:#ffd166;--ok:#34d399;--err:#f87171}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:16px 20px;background:linear-gradient(90deg,#2a0a4a,#12062b);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:22px} h1 small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;padding:14px;max-width:1500px;margin:auto}
+  section{background:var(--card);border:1px solid #3b1f6e;border-radius:14px;padding:14px}
+  h2{margin:0 0 10px;font-size:16px;color:var(--gold)}
+  button{background:var(--card2);color:var(--txt);border:1px solid #4c2a8f;border-radius:10px;padding:9px 13px;cursor:pointer;font-size:14px}
+  button:hover{border-color:var(--acc)} button.primary{background:var(--acc);border-color:var(--acc);font-weight:700}
+  button.cyan{background:#0e3a47;border-color:var(--acc2)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  input,select{background:#12062b;color:var(--txt);border:1px solid #4c2a8f;border-radius:8px;padding:8px;font-size:14px;max-width:100%}
+  label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:5px 6px;text-align:right;border-bottom:1px solid #2c1760}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;background:#2c1760;font-size:12px}
+  .ok{color:var(--ok)} .err{color:var(--err)} .mut{color:var(--mut);font-size:13px}
+  #log{max-height:260px;overflow:auto;font-size:12.5px;line-height:1.9}
+  #toast{position:fixed;bottom:18px;inset-inline-start:18px;background:#2c1760;border:1px solid var(--acc);padding:10px 16px;border-radius:12px;display:none;z-index:9}
+  .stat{font-size:20px;font-weight:800} .statbox{background:#12062b;border-radius:10px;padding:8px;text-align:center}
+  .statbox small{color:var(--mut);display:block;font-size:11px}
 </style>
 </head>
 <body>
-<div class="wrap">
+<header>
+  <h1>🪩 GIFT DISCO LIVE <small>Your Gifts. Your Avatar. Your Stage. — لوحة الإدارة (لا تظهر في البث)</small></h1>
+  <div class="row">
+    <a href="/live?obs=1" target="_blank"><button class="cyan">📺 فتح شاشة البث /live</button></a>
+    <span class="pill" id="tiktok-pill">TikTok: …</span>
+    <span class="pill" id="engine-pill">المحرك: …</span>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>🎛️ حالة البث والمحرك</h2>
+    <div class="grid" id="stats"></div>
+    <div class="row">
+      <button class="primary" data-control="start">▶️ بدء</button>
+      <button data-control="pause">⏸️ إيقاف مؤقت</button>
+      <button data-control="resume">⏵ استئناف</button>
+      <button data-control="stop">⏹️ إيقاف</button>
+      <button data-control="restart">🔁 جولة جديدة</button>
+      <button data-control="reset">🧹 تصفير الكل</button>
+    </div>
+    <div class="row">
+      <input id="tiktok-user" placeholder="اسم مستخدم TikTok" value="fareselkersh" dir="ltr">
+      <button id="tiktok-connect" class="cyan">🔌 اتصال TikTok</button>
+      <button id="tiktok-disconnect">قطع الاتصال</button>
+    </div>
+    <p class="mut">الاتصال غير رسمي (tiktok-live-connector + توقيع Euler) ولا يُعتبر مؤكدًا إلا بعد أول حدث حقيقي. مفتاح التوقيع SIGN_API_KEY من بيئة السيرفر فقط.</p>
+  </section>
 
-  <!-- ===== 1) Header ===== -->
-  <header>
-    <div class="logo" aria-hidden="true">🌶️</div>
-    <div class="title-box">
-      <h1><span class="red">GIFT</span> <span class="gold">MADNESS</span> LIVE</h1>
-      <div class="subtitle">لوحة تحكم لعبة «فلفل» ضد الزعيم «أبو كرش» — بث TikTok LIVE</div>
+  <section>
+    <h2>🧪 وضع Demo (أحداث تجريبية موسومة)</h2>
+    <div class="row" id="demo-buttons">
+      <button data-demo="seed20">👥 20 مشاهد وهمي</button>
+      <button data-demo="rose">🌹 وردة</button>
+      <button data-demo="big_gift">👑 هدية كبيرة</button>
+      <button data-demo="rose20">🌹×20 متتابعة</button>
+      <button data-demo="simultaneous">🎁 هدايا متزامنة</button>
+      <button data-demo="comment_ar">💬 تعليق عربي «ارقص»</button>
+      <button data-demo="likes">❤️ لايكات</button>
+      <button data-demo="new_viewer">🆕 دخول مشاهد جديد</button>
+      <button data-demo="rank_change">📈 تغيير الترتيب</button>
+      <button data-demo="stage">🎤 صعود Superstar</button>
+      <button data-demo="battle">⚔️ Dance Battle</button>
+      <button data-demo="mixed">🎲 خليط عشوائي</button>
     </div>
-    <div class="head-stats">
-      <span class="pill"><span class="dot disconnected" id="connDot"></span><span id="connText">TikTok: غير متصل</span></span>
-      <span class="pill">FPS <b id="fpsVal">—</b></span>
-      <span class="pill">القائمة <b id="queueVal">0</b></span>
-      <span class="pill">المرحلة <b id="phaseVal">—</b></span>
-      <span class="pill">المؤقّت <b id="timerVal">—</b></span>
-      <a class="pill" href="/live" target="_blank" rel="noopener" style="text-decoration:none">▶ فتح شاشة اللعبة /live</a>
+    <div class="row">
+      <input id="demo-user" placeholder="اسم مرسل تجريبي">
+      <input id="demo-gift" placeholder="اسم الهدية" value="Rose">
+      <input id="demo-coins" type="number" placeholder="عملات" value="1" style="width:90px">
+      <input id="demo-count" type="number" placeholder="العدد" value="1" style="width:80px">
+      <button id="demo-custom" class="primary">إرسال هدية تجريبية</button>
     </div>
-  </header>
-
-  <!-- Live meters -->
-  <section class="status-strip" aria-label="حالة اللعبة الحية">
-    <div class="meter">
-      <div class="lbl"><span>⚡ طاقة فلفل</span><b id="energyVal">0 / 0</b></div>
-      <div class="bar energy"><i id="energyBar"></i></div>
-      <div class="lbl" style="margin-top:8px"><span>الجولة</span><b id="roundVal">—</b></div>
-    </div>
-    <div class="meter">
-      <div class="lbl"><span>👑 صحة أبو كرش</span><b id="bossVal">الزعيم غير نشط</b></div>
-      <div class="bar boss"><i id="bossBar"></i></div>
-      <div class="lbl" style="margin-top:8px"><span>مزاج الزعيم</span><b id="bossMood">—</b></div>
-    </div>
-    <div class="meter">
-      <div class="lbl"><span>🔥 الكومبو</span></div>
-      <div class="big-val" id="comboVal">×0</div>
-      <div class="lbl"><span id="comboLabel">لا يوجد كومبو بعد</span></div>
-    </div>
-    <div class="meter">
-      <div class="lbl"><span>🗳️ التصويت</span><b id="voteTimer"></b></div>
-      <div id="voteList"><div class="empty" style="padding:6px 0">لا يوجد تصويت نشط</div></div>
+    <div class="row">
+      <button data-vote="music">🗳️ تصويت موسيقى</button>
+      <button data-vote="dance">🗳️ تصويت رقصة</button>
+      <button data-vote="lighting">🗳️ تصويت إضاءة</button>
+      <button data-vote="event">🗳️ تصويت حدث</button>
+      <button id="vote-resolve">حسم التصويت</button>
     </div>
   </section>
 
-  <div class="grid">
+  <section>
+    <h2>📷 الكاميرات والإضاءة</h2>
+    <div class="row" id="camera-buttons">
+      <button data-camera="club">الصالة كاملة</button>
+      <button data-camera="dancefloor">ساحة الرقص</button>
+      <button data-camera="star">النجم قريب</button>
+      <button data-camera="dj">DJ</button>
+      <button data-camera="crowd">الجمهور</button>
+    </div>
+    <label><span><input type="checkbox" id="cfg-camera-auto"> تبديل كاميرات تلقائي هادئ (أولوية للنجم)</span></label>
+    <div class="row">
+      <button data-control="battle" class="primary">⚔️ بدء Dance Battle الآن</button>
+    </div>
+    <p class="mut" id="battle-status"></p>
+    <p class="mut" id="vote-status"></p>
+  </section>
 
-    <!-- ===== 2) Round control ===== -->
-    <section class="card">
-      <h2>🎮 تحكم الجولة</h2>
-      <p class="hint">ابدأ الجولة أو أوقفها، استدعِ الزعيم «أبو كرش»، أو افتح تصويتًا للجمهور واحسمه.</p>
-      <div class="btns">
-        <button class="primary" data-control="start">▶ بدء الجولة</button>
-        <button data-control="pause">⏸ إيقاف مؤقت</button>
-        <button data-control="resume">⏵ استئناف</button>
-        <button data-control="restart">🔄 إعادة الجولة</button>
-        <button class="danger" data-control="stop">⏹ إيقاف</button>
-        <button class="gold" data-control="boss">👑 استدعاء أبو كرش</button>
-        <button data-control="vote_start">🗳️ بدء تصويت</button>
-        <button data-control="vote_resolve">✅ حسم التصويت</button>
-      </div>
-      <div class="fields">
-        <label class="f">مدة الجولة (ثوانٍ)
-          <input type="number" id="roundDuration" min="10" max="3600" step="5" inputmode="numeric">
-        </label>
-        <label class="f">ثواني الزعيم
-          <input type="number" id="bossSeconds" min="5" max="600" step="5" inputmode="numeric">
-        </label>
-        <label class="f">سعة الطاقة القصوى
-          <input type="number" id="energyMax" min="10" max="100000" step="10" inputmode="numeric">
-        </label>
-      </div>
-      <div class="row"><button class="gold" id="saveRoundBtn">💾 حفظ إعدادات الجولة</button></div>
-    </section>
+  <section>
+    <h2>🏆 أفضل 20 — Leaderboard</h2>
+    <table><thead><tr><th>#</th><th>المشاهد</th><th>المستوى</th><th>النقاط</th><th>هدايا</th><th>مكان</th><th>إجراءات</th></tr></thead>
+    <tbody id="leaderboard"></tbody></table>
+    <p class="mut" id="winners"></p>
+  </section>
 
-    <!-- ===== 3) Demo simulator ===== -->
-    <section class="card">
-      <h2>🧪 محاكي Demo</h2>
-      <p class="hint">جرّب اللعبة من غير بث حقيقي: سيناريوهات جاهزة، أو هدية/تعليق/لايكات مخصصة.</p>
-      <div class="btns">
-        <button data-demo="rose">🌹 وردة واحدة</button>
-        <button data-demo="rose20">🌹×20 وردات</button>
-        <button data-demo="mixed">🎁 هدايا مختلطة</button>
-        <button data-demo="viewers">👥 موجة مشاهدين</button>
-        <button data-demo="comment_ok">💬 تعليق معروف</button>
-        <button data-demo="comment_unknown">❓ تعليق غير معروف</button>
-        <button data-demo="likes">❤️ لايكات</button>
-        <button data-demo="disconnect">🔌 فصل تجريبي</button>
-        <button data-demo="reconnect">🔗 إعادة وصل تجريبية</button>
-      </div>
-      <div class="fields">
-        <label class="f">اسم الهدية<input type="text" id="giftName" value="Rose" maxlength="60"></label>
-        <label class="f">العملات<input type="number" id="giftCoins" value="1" min="0" max="1000000" inputmode="numeric"></label>
-        <label class="f">التكرار<input type="number" id="giftRepeat" value="1" min="1" max="1000" inputmode="numeric"></label>
-        <label class="f">المرسل<input type="text" id="giftUser" value="demo_user" maxlength="60"></label>
-      </div>
-      <div class="row"><button class="primary" id="sendGiftBtn">🎁 إرسال الهدية التجريبية</button></div>
-      <div class="fields">
-        <label class="f">نص التعليق<input type="text" id="commentText" placeholder="مثال: ارقص" maxlength="200"></label>
-        <label class="f">المعلّق<input type="text" id="commentUser" value="demo_user" maxlength="60"></label>
-        <label class="f">عدد اللايكات<input type="number" id="likeCount" value="50" min="1" max="100000" inputmode="numeric"></label>
-      </div>
-      <div class="row">
-        <button id="sendCommentBtn">💬 إرسال التعليق</button>
-        <button id="sendLikesBtn">❤️ إرسال اللايكات</button>
-      </div>
-    </section>
+  <section>
+    <h2>👤 تحكم بالشخصيات</h2>
+    <div class="row">
+      <input id="char-user" placeholder="اسم مستخدم جديد">
+      <input id="char-points" type="number" placeholder="نقاط بداية" value="0" style="width:110px">
+      <button id="char-add" class="primary">إضافة شخصية</button>
+    </div>
+    <p class="mut">من جدول الترتيب: 🎤 إرسال للمسرح، 💃 رقص، 🗑️ حذف. تغيير الملابس/الحجم يتم تلقائيًا مع المستوى (avatarId ثابت لكل حساب).</p>
+  </section>
 
-    <!-- ===== 4) Manual effects ===== -->
-    <section class="card">
-      <h2>✨ مؤثرات يدوية</h2>
-      <p class="hint">شغّل أي مؤثر فورًا على الشاشة، كأن هدية وصلت دلوقتي.</p>
-      <div class="btns" id="effectsBox"></div>
-    </section>
+  <section>
+    <h2>⭐ عتبات المستويات والنقاط</h2>
+    <div class="grid" id="thresholds"></div>
+    <div class="grid" style="margin-top:8px">
+      <label>نقاط التعليق<input type="number" id="pts-comment"></label>
+      <label>نقاط اللايك<input type="number" id="pts-like"></label>
+      <label>نقاط التصويت<input type="number" id="pts-vote"></label>
+      <label>نقاط المشاركة<input type="number" id="pts-share"></label>
+      <label>نقاط المتابعة<input type="number" id="pts-follow"></label>
+      <label>أساس الهدية<input type="number" id="pts-giftBase"></label>
+      <label>مضاعف العملة<input type="number" id="pts-coinMultiplier"></label>
+      <label>سقف مجاني/دقيقة<input type="number" id="pts-freeCapPerMinute"></label>
+      <label>مدة الجولة (ث)<input type="number" id="cfg-round"></label>
+      <label>مدة المعركة (ث)<input type="number" id="cfg-battle"></label>
+      <label>فترة السماح (ث)<input type="number" id="cfg-grace"></label>
+      <label>مكافأة الفائز<input type="number" id="cfg-bonus"></label>
+    </div>
+    <div class="row"><button id="save-points" class="primary">💾 حفظ العتبات والنقاط</button></div>
+  </section>
 
-    <!-- ===== 5) Character & arena ===== -->
-    <section class="card">
-      <h2>🌶️ الشخصية والساحة</h2>
-      <p class="hint">اسم البطل ولونه، وشكل الساحة، ولغة واجهة اللعبة.</p>
-      <div class="fields">
-        <label class="f">اسم الشخصية<input type="text" id="charName" value="فلفل" maxlength="40"></label>
-        <label class="f">لون الشخصية<input type="color" id="charColor" value="#e63946"></label>
-        <label class="f">الساحة
-          <select id="arenaSelect">
-            <option value="candy">🍬 ساحة الحلوى</option>
-            <option value="night">🌙 ساحة ليلية</option>
-            <option value="desert">🏜️ ساحة صحراوية</option>
-          </select>
-        </label>
-        <label class="f">لغة اللعبة
-          <select id="langSelect">
-            <option value="ar">العربية</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-      </div>
-      <div class="row"><button class="gold" id="saveCharBtn">💾 حفظ الشخصية والساحة</button></div>
+  <section>
+    <h2>🎁 قواعد الهدايا (ربط تأثير/نقاط)</h2>
+    <table><thead><tr><th>الاسم</th><th>Gift ID</th><th>حد العملات</th><th>نقاط ثابتة</th><th>التأثير</th><th></th></tr></thead>
+    <tbody id="gift-rules"></tbody></table>
+    <div class="row">
+      <input id="rule-name" placeholder="اسم الهدية">
+      <input id="rule-id" placeholder="Gift ID (اختياري)">
+      <input id="rule-coins" type="number" placeholder="حد عملات" style="width:100px">
+      <input id="rule-points" type="number" placeholder="نقاط (اختياري)" style="width:110px">
+      <select id="rule-effect">
+        <option value="dance">رقصة</option><option value="celebrate">احتفال</option>
+        <option value="spotlight">Spotlight</option><option value="combo">Combo</option>
+      </select>
+      <button id="rule-add" class="primary">إضافة قاعدة</button>
+    </div>
+    <p class="mut">بدون قاعدة: النقاط = أساس الهدية + عملات الهدية الفعلية من الحدث × المضاعف × العدد. لا أسعار مخمنة.</p>
+  </section>
 
-      <h2 style="margin-top:22px">🔊 الصوت</h2>
-      <p class="hint">مستوى الصوت العام، الكتم، والموسيقى الخلفية. التغيير يُحفظ فورًا.</p>
-      <div class="fields">
-        <label class="f">مستوى الصوت <span id="volumeVal">80%</span>
-          <input type="range" id="volumeRange" min="0" max="1" step="0.05" value="0.8">
-        </label>
-      </div>
-      <div class="row">
-        <label class="switch"><input type="checkbox" id="mutedToggle"> 🔇 كتم الصوت</label>
-        <label class="switch"><input type="checkbox" id="musicToggle" checked> 🎵 الموسيقى</label>
-      </div>
-    </section>
-
-    <!-- ===== 8) TikTok connection ===== -->
-    <section class="card">
-      <h2>📱 اتصال TikTok LIVE</h2>
-      <p class="hint">اربط اللعبة ببثك المباشر عشان الهدايا والتعليقات واللايكات توصل لحظيًا.</p>
-      <div class="fields">
-        <label class="f">اسم مستخدم TikTok (من غير @)
-          <input type="text" id="tiktokUser" value="fareselkersh" maxlength="60" autocomplete="off" spellcheck="false" dir="ltr" style="text-align:left">
-        </label>
-      </div>
-      <div class="row">
-        <button class="primary" id="tiktokConnect">🔗 اتصال</button>
-        <button id="tiktokDisconnect">🔌 قطع الاتصال</button>
-      </div>
-      <div class="row" style="font-size:.92rem;color:var(--muted)">
-        <span>الحالة: <b id="tiktokStatusDetail" style="color:var(--text)">غير متصل</b></span>
-        <span id="tiktokLastEvent"></span>
-      </div>
-      <p class="err-text" id="tiktokError"></p>
-      <div class="note red">
-        ⚠️ <b>تنبيه صريح:</b> لا يوجد API رسمي عام لأحداث هدايا TikTok LIVE.
-        الاتصال هنا يتم عبر مكتبة غير رسمية (<code>tiktok-live-connector</code>) وتوقيع Euler Stream،
-        وقد يحتاج مفتاح <code>SIGN_API_KEY</code> في بيئة السيرفر.
-        <b>لا تُدخل كلمة مرورك أبدًا</b> — الاتصال يحتاج اسم المستخدم فقط ويشترط أن يكون البث مباشرًا.
-        الحالة لن تظهر «متصل» إلا بعد نجاح فعلي في الاتصال بالبث.
-      </div>
-    </section>
-
-    <!-- ===== 10) OBS ===== -->
-    <section class="card">
-      <h2>🎥 إرشادات OBS</h2>
-      <p class="hint">ضيف شاشة اللعبة كمصدر متصفح في OBS بجانب صورتك في البث.</p>
-      <label class="f">رابط مصدر المتصفح (Browser Source)
-        <input type="text" id="obsUrl" class="obs-url" readonly>
+  <section>
+    <h2>🔊 الصوت</h2>
+    <label>مستوى الموسيقى <input type="range" id="cfg-volume" min="0" max="1" step="0.05"></label>
+    <div class="row">
+      <label><span><input type="checkbox" id="cfg-music"> الموسيقى الأصلية (disco-music.mp3)</span></label>
+      <label><span><input type="checkbox" id="cfg-muted"> كتم الصوت</span></label>
+      <label>اللغة
+        <select id="cfg-lang"><option value="ar">العربية</option><option value="en">English</option></select>
       </label>
-      <div class="row">
-        <button class="gold" id="copyObsBtn">📋 نسخ الرابط</button>
-        <a href="/live" target="_blank" rel="noopener"><button type="button" class="ghost">▶ فتح /live للمعاينة</button></a>
-      </div>
-      <ol class="steps">
-        <li>في OBS: <b>Sources → + → Browser</b> والصق الرابط اللي فوق.</li>
-        <li>اضبط العرض <b>1080</b> والارتفاع <b>1920</b> (عمودي 9:16).</li>
-        <li>فعّل <b>Control audio via OBS</b> لو عايز تتحكم في صوت اللعبة من الميكسر.</li>
-        <li>خلّي مصدر اللعبة تحت الكاميرا أو جنبها حسب تصميم البث، وجرّب بمحاكي Demo قبل ما تطلع لايف.</li>
-      </ol>
-    </section>
+    </div>
+    <p class="mut">الموسيقى أصلية مولّدة للمشروع، بلا أغاني تجارية محمية.</p>
+  </section>
 
-    <!-- ===== 7) Gift rules ===== -->
-    <section class="card wide">
-      <h2>🎁 ربط الهدايا بالأفعال</h2>
-      <p class="hint">
-        كل قاعدة: لما توصل هدية برقمها <code>giftId</code> وقيمتها على الأقل «الحد الأدنى»، اللعبة تنفّذ الفعل المختار.
-        <b>إزاي تعرف giftId؟</b> بعد ما توصل هدية حقيقية أثناء البث، هتلاقي رقمها ظاهرًا في
-        <b>سجل الأحداث</b> أسفل اللوحة — انسخه هنا واربطه بالفعل اللي يعجبك، وبعدين احفظ.
-      </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>giftId</th><th>اسم الهدية</th><th>الحد الأدنى (عملات)</th><th>الفعل</th><th></th></tr>
-          </thead>
-          <tbody id="giftRulesBody"></tbody>
-        </table>
-      </div>
-      <div class="row">
-        <button id="addRuleBtn">➕ إضافة قاعدة</button>
-        <button class="gold" id="saveRulesBtn">💾 حفظ قواعد الهدايا</button>
-      </div>
-    </section>
-
-    <!-- ===== 9) Stats ===== -->
-    <section class="card wide">
-      <h2>📊 إحصائيات الجولة</h2>
-      <p class="hint">أرقام حية من السيرفر — بتتحدث تلقائيًا مع كل حدث.</p>
-      <div class="stats">
-        <div class="stat"><div class="n" id="statGifts">0</div><div class="t">🎁 هدايا</div></div>
-        <div class="stat"><div class="n" id="statCoins">0</div><div class="t">🪙 عملات</div></div>
-        <div class="stat"><div class="n" id="statComments">0</div><div class="t">💬 تعليقات</div></div>
-        <div class="stat"><div class="n" id="statLikes">0</div><div class="t">❤️ لايكات</div></div>
-        <div class="stat"><div class="n" id="statUnknown">0</div><div class="t">❓ تعليقات غير معروفة</div></div>
-        <div class="stat"><div class="n" id="statDeduped">0</div><div class="t">♻️ مكررة تم تجاهلها</div></div>
-        <div class="stat"><div class="n" id="statRate">0</div><div class="t">🚦 محجوبة بمعدل الإرسال</div></div>
-      </div>
-    </section>
-
-    <!-- ===== 9) Supporters + events ===== -->
-    <section class="card">
-      <h2>🏆 أكبر الداعمين</h2>
-      <p class="hint">ترتيب الداعمين حسب العملات في الجولة الحالية.</p>
-      <ul class="plain" id="supportersList"><li class="empty">لسه مفيش داعمين — الهدايا هتظهر هنا</li></ul>
-    </section>
-
-    <section class="card">
-      <h2>🧾 سجل الأحداث الحديثة</h2>
-      <p class="hint">آخر أحداث وصلت للسيرفر. رقم <code>giftId</code> للهدايا الحقيقية بيظهر هنا.</p>
-      <div class="events" id="eventsList"><div class="empty">لا توجد أحداث بعد</div></div>
-    </section>
-
-  </div>
-
-  <footer>GIFT MADNESS LIVE — لوحة تحكم محلية · الحالة بتتحدث لحظيًا عبر WebSocket مع بديل استطلاع كل ثانيتين</footer>
-</div>
-
-<div id="toasts" aria-live="polite"></div>
-<script src="/js/admin.js"></script>
+  <section>
+    <h2>📜 سجل الأحداث والهدايا</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<div id="toast"></div>
+<script type="module" src="/js/admin.js"></script>
 </body>
 </html>
