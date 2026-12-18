@@ -47,10 +47,14 @@ const audioArgs = whipUrl && !testSeconds
   ? ['-c:a', 'libopus', '-b:a', '96k', '-ar', '48000']
   : ['-c:a', 'aac', '-b:a', '128k', '-ar', '44100'];
 
+const musicFile = path.join(root, 'public/filfil-music.mp3');
+const audioInput = fs.existsSync(musicFile)
+  ? ['-stream_loop', '-1', '-i', musicFile]
+  : ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
 const ff = spawn('ffmpeg', [
   '-y',
   '-f', 'image2pipe', '-framerate', String(FPS), '-i', 'pipe:0',
-  '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
+  ...audioInput,
   '-map', '0:v', '-map', '1:a',
   '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
   '-b:v', '2800k', '-maxrate', '2800k', '-bufsize', '5600k',

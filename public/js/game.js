@@ -982,10 +982,11 @@ function animate() {
   const squashY = 1 - P.squash * 0.42;
   const squashXZ = 1 + P.squash * 0.3;
   pepper.position.set(P.x, P.y, P.z);
-  let rotY = Math.sin(t * 0.7) * 0.12 + (P.targetX - P.x) * 0.14;
-  let bobY = Math.sin(t * 2.6) * 0.07;
-  let armSwingL = Math.sin(t * 2.6) * 0.22, armSwingR = -Math.sin(t * 2.6) * 0.22;
-  let legSwing = 0, bodyTilt = 0;
+  // فلفل يرقص دائمًا على الموسيقى ما لم توجد حركة أخرى
+  let rotY = Math.sin(t * 4.5) * 0.85 + (P.targetX - P.x) * 0.14;
+  let bobY = Math.abs(Math.sin(t * 9)) * 0.42;
+  let armSwingL = -2.7 + Math.sin(t * 11) * 0.75, armSwingR = 2.7 - Math.cos(t * 11) * 0.75;
+  let legSwing = Math.sin(t * 9) * 0.85, bodyTilt = Math.sin(t * 9) * 0.13;
   const moving = Math.abs(P.targetX - P.x) > 0.12;
   if (moving && P.grounded) {
     legSwing = Math.sin(t * 15) * 0.75;
