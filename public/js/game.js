@@ -1705,6 +1705,18 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+// ---------- ترجمة المذيع ----------
+let hostSubtitleTimer = null;
+function showHostSubtitle(text) {
+  const el = document.getElementById('host-subtitle');
+  if (!el) return;
+  if (!text) { el.classList.remove('show'); return; }
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(hostSubtitleTimer);
+  hostSubtitleTimer = setTimeout(() => el.classList.remove('show'), Math.max(4000, text.length * 110));
+}
+
 // ---------- WebSocket ----------
 let ws;
 function connectWS() {
@@ -1714,6 +1726,7 @@ function connectWS() {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'state') applyState(msg.state);
       if (msg.type === 'action') perform(msg.action);
+      if (msg.type === 'host' || msg.type === 'host-state') showHostSubtitle(msg.current?.text || '');
     } catch { /* تجاهل الرسائل التالفة */ }
   };
   ws.onclose = () => setTimeout(connectWS, 2000);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Engine } from './engine.js';
 import { TikTokBridge } from './tiktok.js';
+import { HostService } from './host.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -42,7 +43,18 @@ function appendLog(entry) {
 }
 engine.on('event', appendLog);
 
-const tiktok = new TikTokBridge(engine, { onSnapshot: saveSnapshot });
+// ---------- المذيع الترويجي الصوتي ----------
+const host = new HostService({ dataDir: DATA, enabled: process.env.HOST_PROMO === '1' });
+const tiktok = new TikTokBridge(engine, {
+  onSnapshot: saveSnapshot,
+  onEvent: (kind, ev) => {
+    if (kind === 'comment') host.handleComment(ev);
+    else if (kind === 'join') host.handleJoin(ev);
+    else if (kind === 'gift') host.handleGift(ev);
+    else if (kind === 'follow') host.handleFollow(ev);
+    else if (kind === 'share') host.handleShare(ev);
+  },
+});
 
 // ---------- Demo (كل أحداثه موسومة demo:true) ----------
 const SEED5 = [
@@ -262,11 +274,55 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف' });
     }
 
+    // ---------- API المذيع ----------
+    if (p === '/api/host/state' && req.method === 'GET') return sendJson(res, 200, { ok: true, host: host.state() });
+    if (p === '/api/host/comments' && req.method === 'GET') {
+      const limit = Math.min(100, +url.searchParams.get('limit') || 50);
+      return sendJson(res, 200, { ok: true, comments: host.recentComments.slice(0, limit) });
+    }
+    if (p === '/api/host/next-audio' && req.method === 'GET') {
+      const item = host.pullReady();
+      if (!item) return sendJson(res, 200, { ok: true, item: null });
+      return sendJson(res, 200, { ok: true, item: { id: item.id, text: item.text, kind: item.kind, audioUrl: `/api/host/audio-file/${path.basename(item.file)}` } });
+    }
+    if (p.startsWith('/api/host/audio-file/') && req.method === 'GET') {
+      const name = path.basename(p.slice('/api/host/audio-file/'.length));
+      const file = path.join(DATA, 'host-cache', name);
+      if (!name.endsWith('.mp3') || !fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
+      return fs.createReadStream(file).pipe(res);
+    }
+    if (p === '/api/host' && req.method === 'POST') {
+      const body = await readBody(req);
+      switch (body.action) {
+        case 'enable': host.setEnabled(true); break;
+        case 'disable': host.setEnabled(false); break;
+        case 'say': { // رد مخصص محقون من المراقب — أولوية قصوى
+          const item = host.sayCustom(body.text || '');
+          if (!item) return sendJson(res, 400, { ok: false, error: 'نص فارغ أو مكرر في الطابور' });
+          return sendJson(res, 200, { ok: true, item: { id: item.id, text: item.text }, host: host.state() });
+        }
+        case 'comment': { // حقن تعليق تجريبي: يمر على محرك الردود ويُسجَّل للمراقبة
+          const ev = { user: body.user || 'مشاهد_تجريبي', displayName: body.displayName || body.user || 'مشاهد تجريبي', text: body.text || '', demo: true };
+          engine.ingestComment({ user: ev.user, displayName: ev.displayName, text: ev.text, demo: true });
+          const reply = host.handleComment(ev);
+          broadcastState();
+          return sendJson(res, 200, { ok: true, reply, host: host.state() });
+        }
+        case 'join': return sendJson(res, 200, { ok: true, line: host.handleJoin({ user: body.user, displayName: body.displayName }), host: host.state() });
+        case 'gift': host.handleGift({ user: body.user, displayName: body.displayName, giftName: body.giftName }); break;
+        case 'playing': host.markPlaying(body.id, body.text || '', body.kind || ''); break;
+        default: return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف' });
+      }
+      return sendJson(res, 200, { ok: true, host: host.state() });
+    }
+
     if (p.startsWith('/api/')) return sendJson(res, 404, { ok: false, error: 'not found' });
 
     // ملفات ثابتة
     let file;
     if (p === '/' || p === '/live') file = path.join(PUBLIC, 'live.html');
+    else if (p === '/promo') file = path.join(PUBLIC, 'promo.html');
     else if (p === '/admin') file = path.join(PUBLIC, 'admin.html');
     else if (p.startsWith('/vendor/three/')) {
       // Three.js من node_modules حتى يعمل المشروع دون إنترنت بعد npm install
@@ -310,10 +366,13 @@ function broadcastState() { broadcast({ type: 'state', state: engine.state() });
 
 wss.on('connection', ws => {
   ws.send(JSON.stringify({ type: 'state', state: engine.state() }));
+  ws.send(JSON.stringify({ type: 'host-state', enabled: host.enabled, current: host.current }));
   ws.on('message', () => { /* الواجهة للعرض فقط؛ التحكم عبر HTTP */ });
 });
 
 engine.on('action', action => broadcast({ type: 'action', action }));
+host.on('subtitle', cur => broadcast({ type: 'host', current: cur, enabled: host.enabled }));
+host.on('state', () => broadcast({ type: 'host-state', enabled: host.enabled }));
 engine.on('tiktok', () => broadcastState());
 engine.on('config', () => broadcastState());
 

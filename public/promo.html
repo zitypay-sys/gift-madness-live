@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>فارس القرش | متاجر إلكترونية احترافية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cairo:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#04120d; }
+  body { font-family:'Tajawal','Noto Kufi Arabic','Noto Sans Arabic',sans-serif; color:#f5efe0; }
+  #scale { position:absolute; left:50%; top:50%; width:540px; height:960px; transform-origin:center center; }
+  #stage {
+    position:relative; width:540px; height:960px; overflow:hidden;
+    background:
+      radial-gradient(700px 420px at 50% -60px, rgba(16,185,129,.28), transparent 62%),
+      radial-gradient(560px 520px at 88% 62%, rgba(212,175,55,.14), transparent 60%),
+      radial-gradient(520px 520px at -10% 78%, rgba(5,150,105,.18), transparent 60%),
+      linear-gradient(168deg,#07231a 0%,#04150f 46%,#020b08 100%);
+  }
+  /* شبكة ونقاط ذهبية خفيفة */
+  #stage::before {
+    content:''; position:absolute; inset:0;
+    background-image:
+      radial-gradient(rgba(212,175,55,.20) 1.2px, transparent 1.3px),
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size:46px 46px, 54px 54px, 54px 54px;
+    mask-image:radial-gradient(ellipse 90% 70% at 50% 38%, #000 30%, transparent 78%);
+    -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 38%, #000 30%, transparent 78%);
+  }
+  .glow-orb { position:absolute; border-radius:50%; filter:blur(46px); opacity:.55; animation:drift 11s ease-in-out infinite alternate; }
+  @keyframes drift { from{transform:translate(0,0)} to{transform:translate(26px,-34px)} }
+  .spark { position:absolute; width:4px; height:4px; border-radius:50%; background:#e9c766;
+    box-shadow:0 0 10px 2px rgba(233,199,102,.75); animation:twinkle 3.4s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{opacity:.15; transform:scale(.7)} 50%{opacity:1; transform:scale(1.25)} }
+
+  /* ---------- الهيدر ---------- */
+  header { position:absolute; top:0; left:0; right:0; padding:26px 28px 0; text-align:center; z-index:5; }
+  .live-row { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:10px; }
+  .live-pill { display:inline-flex; align-items:center; gap:7px; background:linear-gradient(135deg,#e11d48,#be123c);
+    color:#fff; font-weight:900; font-size:14px; letter-spacing:.14em; padding:5px 14px 5px 12px; border-radius:999px;
+    box-shadow:0 6px 22px rgba(225,29,72,.45); }
+  .live-dot { width:8px; height:8px; border-radius:50%; background:#fff; animation:pulse 1.3s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:.45; transform:scale(.72)} }
+  .live-note { font-size:14.5px; font-weight:700; color:#a7d7c2; }
+  h1 { font-family:'Cairo','Tajawal',sans-serif; font-size:41px; font-weight:900; line-height:1.18;
+    background:linear-gradient(180deg,#fff8e6 8%,#f3d98b 52%,#c99b2f 96%);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 3px 14px rgba(212,175,55,.28)); }
+  h1 .sep { -webkit-text-fill-color:#34d399; }
+  .tagline { margin-top:7px; font-size:18.5px; font-weight:700; color:#d9efe3; }
+  .tagline b { color:#f3d98b; }
+  .gold-rule { width:190px; height:2px; margin:13px auto 0; border-radius:2px;
+    background:linear-gradient(90deg,transparent,#d4af37,#f6e27a,#d4af37,transparent); }
+
+  /* ---------- الموبايل ---------- */
+  #phone-wrap { position:absolute; top:184px; left:50%; transform:translateX(-50%); z-index:4; }
+  #phone-glow { position:absolute; inset:6% -16% -4%; border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(52,211,153,.34), rgba(212,175,55,.16) 52%, transparent 72%);
+    filter:blur(26px); animation:breathe 5.5s ease-in-out infinite; }
+  @keyframes breathe { 0%,100%{opacity:.72; transform:scale(1)} 50%{opacity:1; transform:scale(1.05)} }
+  #phone {
+    position:relative; width:258px; height:534px; border-radius:40px; padding:11px;
+    background:linear-gradient(160deg,#3a3f45,#101216 30%,#262a30 55%,#0b0d10);
+    box-shadow:0 34px 70px rgba(0,0,0,.65), 0 0 0 1.5px rgba(212,175,55,.35), inset 0 0 0 1px rgba(255,255,255,.14);
+    animation:floaty 6.5s ease-in-out infinite;
+  }
+  @keyframes floaty { 0%,100%{transform:translateY(0) rotate(-.6deg)} 50%{transform:translateY(-11px) rotate(.6deg)} }
+  #screen { position:relative; width:100%; height:100%; border-radius:31px; overflow:hidden; background:#fbf7ef; color:#1d2420; }
+  #notch { position:absolute; top:9px; left:50%; transform:translateX(-50%); width:74px; height:19px;
+    background:#0b0d10; border-radius:999px; z-index:30; }
+  .scene { position:absolute; inset:0; opacity:0; transform:translateX(-26px) scale(.985);
+    transition:opacity .65s ease, transform .65s cubic-bezier(.22,.9,.3,1); pointer-events:none; }
+  .scene.on { opacity:1; transform:none; }
+  .scene.out { opacity:0; transform:translateX(26px) scale(.985); }
+
+  /* داخل المتجر النموذجي */
+  .store { height:100%; display:flex; flex-direction:column; }
+  .store > * { flex:none; }
+  .statusbar { display:flex; justify-content:space-between; align-items:center; padding:9px 18px 2px;
+    font-size:10.5px; font-weight:800; color:#39413c; direction:ltr; }
+  .store-head { display:flex; align-items:center; gap:8px; padding:6px 14px 7px; }
+  .store-logo { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff;
+    box-shadow:0 5px 13px rgba(0,0,0,.20); flex:none; }
+  .store-name { font-family:'Cairo',sans-serif; font-weight:900; font-size:16.5px; line-height:1.15; }
+  .store-sub { font-size:10px; white-space:nowrap; font-weight:700; color:#7b857e; }
+  .cart-btn { margin-inline-start:auto; position:relative; width:36px; height:36px; border-radius:12px;
+    background:#fff; display:grid; place-items:center; box-shadow:0 4px 12px rgba(30,40,35,.13); color:#24302a; }
+  .cart-dot { position:absolute; top:-3px; inset-inline-end:-3px; width:11px; height:11px; border-radius:50%;
+    background:#e11d48; border:2px solid #fbf7ef; }
+  .hero { margin:2px 13px 0; border-radius:20px; padding:12px 15px 11px; color:#fff; position:relative; overflow:hidden;
+    box-shadow:0 12px 26px rgba(20,30,25,.24); }
+  .hero::after { content:''; position:absolute; width:170px; height:170px; border-radius:50%;
+    background:rgba(255,255,255,.15); top:-84px; inset-inline-end:-52px; }
+  .hero-chip { display:inline-block; font-size:10px; font-weight:900; letter-spacing:.02em;
+    background:rgba(255,255,255,.22); border:1px solid rgba(255,255,255,.4); padding:3px 9px; border-radius:999px; }
+  .hero h2 { font-family:'Cairo',sans-serif; font-size:18px; font-weight:900; line-height:1.3; margin-top:5px; max-width:140px; }
+  .hero p { font-size:11px; font-weight:600; opacity:.92; margin-top:2px; max-width:140px; line-height:1.5; }
+  .hero-art { position:absolute; inset-inline-end:4px; bottom:2px; width:92px; height:92px;
+    filter:drop-shadow(0 10px 14px rgba(0,0,0,.30)); animation:bob 4.6s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  .hero-cta { display:inline-flex; align-items:center; gap:6px; margin-top:7px; background:#fff; color:#17352a;
+    font-size:12px; font-weight:900; padding:6px 13px; border-radius:999px; box-shadow:0 6px 15px rgba(0,0,0,.20); }
+  .cats { display:flex; gap:6px; padding:10px 13px 2px; }
+  .cat { font-size:10.5px; font-weight:800; padding:5px 9px; white-space:nowrap; border-radius:999px; background:#fff; color:#5c665f;
+    box-shadow:0 3px 9px rgba(30,40,35,.08); }
+  .cat.on { color:#fff; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:7px 13px 0; }
+  .prod { background:#fff; border-radius:16px; padding:7px 8px 8px; box-shadow:0 7px 17px rgba(30,40,35,.09); }
+  .prod-art { height:42px; border-radius:12px; display:grid; place-items:center; }
+  .prod-art svg { width:38px; height:38px; filter:drop-shadow(0 5px 7px rgba(0,0,0,.18)); }
+  .prod-name { font-size:11px; font-weight:900; margin-top:5px; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prod-row { display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
+  .prod-note { font-size:10px; font-weight:800; color:#8a938c; }
+  .add-btn { font-size:10.5px; font-weight:900; color:#fff; padding:5px 11px; border-radius:999px; }
+  .wa-order { margin:9px 13px 0; display:flex; align-items:center; justify-content:center; gap:8px;
+    background:linear-gradient(135deg,#22c55e,#128c4a); color:#fff; font-family:'Cairo',sans-serif;
+    font-size:14.5px; font-weight:900; padding:9px; border-radius:16px;
+    box-shadow:0 11px 23px rgba(18,140,74,.38); animation:waPulse 2.6s ease-in-out infinite; }
+  @keyframes waPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.022)} }
+  .bottomnav { margin-top:auto; display:flex; justify-content:space-around; padding:7px 8px 10px;
+    border-top:1px solid #eee6d6; background:rgba(255,255,255,.85); color:#9aa39c; font-size:9.5px; font-weight:800; }
+  .bottomnav span { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .bottomnav .on { color:#0d7a52; }
+  #scene-dots { position:absolute; top:724px; left:50%; transform:translateX(-50%); display:flex; gap:7px; z-index:5; }
+  #scene-dots i { width:8px; height:8px; border-radius:99px; background:rgba(255,255,255,.28); transition:all .45s ease; }
+  #scene-dots i.on { width:26px; background:linear-gradient(90deg,#34d399,#d4af37); }
+  #scene-label { position:absolute; top:716px; inset-inline-start:26px; z-index:5; font-size:13px; font-weight:800;
+    color:#a7d7c2; background:rgba(6,32,24,.55); border:1px solid rgba(52,211,153,.35);
+    padding:5px 12px; border-radius:999px; backdrop-filter:blur(4px); }
+
+  /* ---------- بطاقات المزايا ---------- */
+  .perk { position:absolute; z-index:3; width:126px; padding:12px 12px 11px; border-radius:18px;
+    background:linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.045));
+    border:1px solid rgba(212,175,55,.30); backdrop-filter:blur(7px);
+    box-shadow:0 16px 34px rgba(0,0,0,.42); transition:all .55s ease; }
+  .perk .ic { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; margin-bottom:8px;
+    background:linear-gradient(140deg,#f3d98b,#c99b2f); color:#2a1e05; box-shadow:0 6px 15px rgba(212,175,55,.4); }
+  .perk h3 { font-size:14.5px; font-weight:900; line-height:1.45; color:#fff8e6; }
+  .perk p { font-size:11.5px; font-weight:600; line-height:1.55; color:#b9d9c9; margin-top:3px; }
+  .perk.hot { border-color:rgba(246,226,122,.95); transform:scale(1.055);
+    box-shadow:0 18px 40px rgba(0,0,0,.5), 0 0 26px rgba(212,175,55,.38);
+    background:linear-gradient(160deg, rgba(212,175,55,.22), rgba(255,255,255,.06)); }
+
+  /* ---------- ترجمة المذيع + التعليق ---------- */
+  #comment-chip { position:absolute; top:748px; inset-inline-start:24px; max-width:400px; z-index:6;
+    background:rgba(3,20,14,.72); border:1px solid rgba(52,211,153,.45); color:#eafff3;
+    font-size:14px; font-weight:700; padding:7px 14px; border-radius:999px; backdrop-filter:blur(5px);
+    opacity:0; transform:translateY(8px); transition:all .45s ease; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #comment-chip.show { opacity:1; transform:none; }
+  #comment-chip b { color:#f3d98b; }
+  #host-subtitle { position:absolute; bottom:96px; left:24px; right:24px; z-index:6; text-align:center;
+    font-family:'Cairo',sans-serif; font-size:18.5px; font-weight:900; line-height:1.5; color:#fff;
+    background:linear-gradient(180deg, rgba(2,16,11,.82), rgba(2,16,11,.68));
+    border:1px solid rgba(212,175,55,.5); border-radius:18px; padding:11px 18px;
+    box-shadow:0 14px 34px rgba(0,0,0,.5); opacity:0; transform:translateY(10px); transition:all .4s ease; }
+  #host-subtitle.show { opacity:1; transform:none; }
+
+  /* ---------- الشريط السفلي ---------- */
+  #cta { position:absolute; top:876px; left:22px; right:22px; z-index:6; border-radius:20px; padding:12px 18px;
+    display:flex; align-items:center; gap:14px;
+    background:linear-gradient(120deg, rgba(6,46,33,.92), rgba(4,28,20,.92));
+    border:1.5px solid rgba(212,175,55,.65); box-shadow:0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14); }
+  #cta .wa-ic { width:46px; height:46px; flex:none; border-radius:15px; display:grid; place-items:center; color:#fff;
+    background:linear-gradient(140deg,#2ee06f,#128c4a); box-shadow:0 9px 21px rgba(18,140,74,.5); }
+  #cta .cta-main { font-family:'Cairo',sans-serif; font-size:19px; font-weight:900; color:#fff8e6; line-height:1.35; }
+  #cta .cta-num { font-size:20px; font-weight:900; letter-spacing:.06em; color:#7bf0ae; direction:ltr; text-align:right; }
+  /* أسفل الشاشة يبقى هادئًا لمنطقة تعليقات TikTok */
+  #floor-fade { position:absolute; left:0; right:0; bottom:0; height:56px; z-index:2;
+    background:linear-gradient(180deg, transparent, rgba(1,7,5,.72)); }
+</style>
+</head>
+<body>
+<div id="scale">
+<div id="stage">
+  <div class="glow-orb" style="width:260px;height:260px;background:#0f766e;top:-90px;inset-inline-start:-70px"></div>
+  <div class="glow-orb" style="width:220px;height:220px;background:#92700c;top:430px;inset-inline-end:-90px;animation-delay:-4s"></div>
+  <div class="glow-orb" style="width:180px;height:180px;background:#065f46;top:640px;inset-inline-start:-80px;animation-delay:-7s"></div>
+
+  <header>
+    <div class="live-row">
+      <span class="live-pill"><span class="live-dot"></span>LIVE</span>
+      <span class="live-note">لايف إنشاء متاجر إلكترونية</span>
+    </div>
+    <h1>فارس القرش <span class="sep">|</span> متاجر إلكترونية احترافية</h1>
+    <div class="tagline">شوف <b>نموذج متجرك بمنتجاتك</b> قبل أي التزام</div>
+    <div class="gold-rule"></div>
+  </header>
+
+  <div id="perks"></div>
+
+  <div id="phone-wrap">
+    <div id="phone-glow"></div>
+    <div id="phone">
+      <div id="screen">
+        <div id="notch"></div>
+        <div id="scenes"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="scene-label"></div>
+  <div id="scene-dots"></div>
+
+  <div id="comment-chip"></div>
+  <div id="host-subtitle"></div>
+
+  <div id="cta">
+    <div class="wa-ic">
+      <svg width="27" height="27" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.94 6.45 17.5 2 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.24-8.23 4.53 0 8.23 3.69 8.23 8.23 0 4.54-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.13-1.47-.72-1.69-.81-.23-.08-.4-.12-.56.13-.17.25-.64.8-.78.97-.14.16-.29.18-.54.06-.25-.13-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.13.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.6.19 1.13.16 1.56.1.47-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.28z"/></svg>
+    </div>
+    <div>
+      <div class="cta-main">اكتب مشروعك في التعليقات أو كلمنا واتساب</div>
+      <div class="cta-num">+20 121 227 5273</div>
+    </div>
+  </div>
+
+  <div id="floor-fade"></div>
+</div>
+</div>
+
+<script>
+/* ============ رسوم منتجات SVG مرسومة بالكود (نماذج توضيحية) ============ */
+const ART = {
+  cake: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="86" rx="36" ry="7" fill="rgba(0,0,0,.14)"/>
+    <rect x="20" y="52" width="60" height="30" rx="6" fill="${a}"/><rect x="27" y="34" width="46" height="24" rx="6" fill="${b}"/>
+    <path d="M27 40q6 10 12 0q6 10 11 0q6 10 11 0q6 10 12 0v-6H27z" fill="#fff7ea"/>
+    <path d="M20 58q7 11 15 0q7 11 15 0q7 11 15 0q7 11 15 0v-6H20z" fill="#fff7ea"/>
+    <circle cx="50" cy="26" r="8" fill="#e11d48"/><path d="M50 19q4-8 11-9" stroke="#15803d" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="34" cy="70" r="3.4" fill="#fff" opacity=".75"/><circle cx="50" cy="74" r="3.4" fill="#fff" opacity=".75"/><circle cx="66" cy="70" r="3.4" fill="#fff" opacity=".75"/></svg>`,
+  cupcake: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="28" ry="6" fill="rgba(0,0,0,.14)"/>
+    <path d="M28 52h44l-6 34H34z" fill="${a}"/><path d="M36 52l3 34M50 52v34M64 52l-3 34" stroke="rgba(255,255,255,.55)" stroke-width="3"/>
+    <path d="M24 52c-4-14 8-20 14-22-2-10 8-17 12-17s14 7 12 17c6 2 18 8 14 22z" fill="${b}"/>
+    <circle cx="50" cy="12" r="7" fill="#e11d48"/></svg>`,
+  cookie: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="86" rx="32" ry="6" fill="rgba(0,0,0,.14)"/>
+    <circle cx="50" cy="50" r="34" fill="${a}"/><circle cx="50" cy="50" r="34" fill="none" stroke="${b}" stroke-width="3" stroke-dasharray="4 7"/>
+    <circle cx="38" cy="40" r="5" fill="#5b3413"/><circle cx="60" cy="34" r="4.4" fill="#5b3413"/><circle cx="64" cy="58" r="5" fill="#5b3413"/>
+    <circle cx="42" cy="64" r="4.4" fill="#5b3413"/><circle cx="52" cy="50" r="3.6" fill="#5b3413"/></svg>`,
+  croissant: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="84" rx="34" ry="6" fill="rgba(0,0,0,.14)"/>
+    <path d="M14 62c-6-16 8-30 24-28 4-8 20-8 24 0 16-2 30 12 24 28-4 12-18 16-26 10-6 4-14 4-20 0-8 6-22 2-26-10z" fill="${a}"/>
+    <path d="M38 36q-4 18 2 34M62 36q4 18-2 34" stroke="${b}" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  perfume: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="26" ry="6" fill="rgba(0,0,0,.16)"/>
+    <rect x="40" y="8" width="20" height="16" rx="4" fill="${b}"/><rect x="45" y="24" width="10" height="9" fill="#c9a227"/>
+    <rect x="29" y="33" width="42" height="52" rx="12" fill="${a}"/><rect x="29" y="33" width="42" height="52" rx="12" fill="url(#shine)"/>
+    <rect x="38" y="50" width="24" height="20" rx="4" fill="#fff8e6"/><circle cx="50" cy="57" r="4" fill="${b}"/>
+    <rect x="43" y="64" width="14" height="2.6" rx="1.3" fill="#b8a888"/>
+    <defs><linearGradient id="shine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>`,
+  oud: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="28" ry="6" fill="rgba(0,0,0,.16)"/>
+    <path d="M28 78q22-14 44 0l-4 8H32z" fill="${b}"/><path d="M38 76q-8-26 4-44 4 16 10 22 6-8 8-22 12 18 2 44z" fill="${a}"/>
+    <path d="M50 30q6-12-2-20M62 36q8-10 2-19" stroke="#d8c9a3" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".8"/></svg>`,
+  musk: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="24" ry="6" fill="rgba(0,0,0,.16)"/>
+    <circle cx="50" cy="16" r="10" fill="${b}"/><rect x="45" y="24" width="10" height="8" fill="#c9a227"/>
+    <path d="M50 32c16 8 22 20 22 32a22 21 0 1 1-44 0c0-12 6-24 22-32z" fill="${a}"/>
+    <ellipse cx="41" cy="58" rx="5" ry="10" fill="#fff" opacity=".35"/></svg>`,
+  candle: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="26" ry="6" fill="rgba(0,0,0,.16)"/>
+    <rect x="30" y="38" width="40" height="46" rx="8" fill="${a}"/><rect x="30" y="38" width="40" height="12" rx="6" fill="${b}"/>
+    <path d="M50 14c6 7 6 13 0 18-6-5-6-11 0-18z" fill="#f59e0b"/><circle cx="50" cy="61" r="7" fill="#fff8e6" opacity=".9"/></svg>`,
+  sofa: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="86" rx="38" ry="6" fill="rgba(0,0,0,.16)"/>
+    <rect x="22" y="30" width="56" height="34" rx="11" fill="${a}"/>
+    <rect x="12" y="46" width="17" height="30" rx="8" fill="${b}"/><rect x="71" y="46" width="17" height="30" rx="8" fill="${b}"/>
+    <rect x="26" y="56" width="48" height="17" rx="7" fill="${b}"/>
+    <path d="M50 33v22" stroke="rgba(0,0,0,.16)" stroke-width="3"/>
+    <rect x="33" y="40" width="13" height="13" rx="4" fill="#f3d98b" transform="rotate(-8 40 46)"/>
+    <rect x="55" y="40" width="13" height="13" rx="4" fill="#e8e2d2" transform="rotate(8 62 46)"/>
+    <rect x="24" y="76" width="6" height="9" fill="#6b4a2a"/><rect x="70" y="76" width="6" height="9" fill="#6b4a2a"/></svg>`,
+  chair: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="28" ry="6" fill="rgba(0,0,0,.16)"/>
+    <path d="M32 14h36v34H32z" fill="${a}"/><rect x="27" y="46" width="46" height="15" rx="7" fill="${b}"/>
+    <path d="M32 61l-5 24M68 61l5 24" stroke="#6b4a2a" stroke-width="6" stroke-linecap="round"/>
+    <rect x="40" y="22" width="20" height="16" rx="5" fill="#f3d98b"/></svg>`,
+  table: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="34" ry="6" fill="rgba(0,0,0,.16)"/>
+    <ellipse cx="50" cy="38" rx="38" ry="11" fill="${a}"/><ellipse cx="50" cy="34" rx="38" ry="11" fill="${b}"/>
+    <path d="M50 45v30M36 84h28" stroke="#6b4a2a" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="50" cy="24" r="8" fill="#34d399"/><path d="M50 32v-6" stroke="#15803d" stroke-width="3"/></svg>`,
+  lamp: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="24" ry="6" fill="rgba(0,0,0,.16)"/>
+    <path d="M34 14h32l9 30H25z" fill="${a}"/><circle cx="50" cy="38" r="17" fill="#fde68a" opacity=".55"/>
+    <path d="M50 44v34M36 84h28" stroke="${b}" stroke-width="6" stroke-linecap="round"/></svg>`,
+  dress: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="90" rx="30" ry="5" fill="rgba(0,0,0,.16)"/>
+    <path d="M40 12l10 12 10-12 7 20-6 10 13 44H26l13-44-6-10z" fill="${a}"/>
+    <path d="M39 42h22l3 8H36z" fill="${b}"/><path d="M38 86l6-34M50 86V52M62 86l-6-34" stroke="rgba(255,255,255,.35)" stroke-width="3"/></svg>`,
+  abaya: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="90" rx="30" ry="5" fill="rgba(0,0,0,.16)"/>
+    <path d="M50 10c9 0 14 7 14 15l9 61H27l9-61c0-8 5-15 14-15z" fill="${a}"/>
+    <path d="M50 26v60" stroke="${b}" stroke-width="3.4"/><circle cx="50" cy="18" r="8" fill="#f2c9a4"/>
+    <path d="M38 44q12 7 24 0" stroke="${b}" stroke-width="3" fill="none"/></svg>`,
+  bag: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="30" ry="6" fill="rgba(0,0,0,.16)"/>
+    <path d="M36 38c0-16 28-16 28 0" stroke="${b}" stroke-width="6" fill="none"/>
+    <path d="M24 38h52l5 44a7 7 0 0 1-7 8H26a7 7 0 0 1-7-8z" fill="${a}"/>
+    <rect x="42" y="52" width="16" height="11" rx="3" fill="#f3d98b"/></svg>`,
+  shoes: (a,b) => `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="86" rx="36" ry="6" fill="rgba(0,0,0,.16)"/>
+    <path d="M14 66c16 2 24-4 34-16l8 10c8 6 18 8 30 8v12H14z" fill="${a}"/>
+    <path d="M14 80h72" stroke="${b}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M44 56l8 6M52 50l8 6" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`,
+};
+
+/* ============ مشاهد متاجر نموذجية (توضيحية، بلا أسعار ولا عملاء حقيقيين) ============ */
+const SCENES = [
+  { label:'نموذج متجر حلويات', name:'حلويات الذوق', sub:'كيك وكوكيز وحلويات مناسبات',
+    grad:'linear-gradient(135deg,#be185d,#e11d48 55%,#f59e0b)', accent:'#e11d48', soft:'#fde8ef',
+    heroTitle:'حلويات تليق بمناسبتك', heroText:'اطلب كيكتك وخلّي التوصيل علينا بترتيبك',
+    heroArt:['cake','#f9a8c9','#e11d48'], cats:['الكل','كيك','كوكيز','مناسبات'],
+    prods:[['كيكة فراولة فاخرة','cake','#fbcfe8','#db2777'],['كب كيك مشكّل','cupcake','#f59e0b','#fbcfe8'],
+           ['كوكيز شوكولاتة','cookie','#d99a4e','#b45309'],['كرواسون زبدة','croissant','#e8a54b','#b45309']] },
+  { label:'نموذج متجر عطور', name:'دار العطور', sub:'عطور وبخور ومسك فاخر',
+    grad:'linear-gradient(135deg,#3b2a63,#6d28d9 55%,#c99b2f)', accent:'#6d28d9', soft:'#efe9fb',
+    heroTitle:'عطرك.. توقيعك', heroText:'تشكيلة فخمة تليق بحضورك وهداياك',
+    heroArt:['perfume','#7c3aed','#3b2a63'], cats:['الكل','عطور','بخور','مسك'],
+    prods:[['عطر العنبر الملكي','perfume','#8b5cf6','#4c1d95'],['بخور العود الفاخر','oud','#92600f','#5b3a08'],
+           ['مسك الطهارة','musk','#c4b5fd','#6d28d9'],['شمعة معطرة','candle','#ede9fe','#7c3aed']] },
+  { label:'نموذج متجر أثاث', name:'بيت الأناقة', sub:'أثاث وديكور للمنزل',
+    grad:'linear-gradient(135deg,#0f4c4c,#0d7a6a 55%,#c99b2f)', accent:'#0d7a6a', soft:'#e2f2ee',
+    heroTitle:'بيتك يستاهل الأناقة', heroText:'قطع مختارة بعناية لراحتك وذوقك',
+    heroArt:['sofa','#14b8a6','#0f766e'], cats:['الكل','كنب','كراسي','ديكور'],
+    prods:[['كنبة مخمل فاخرة','sofa','#2dd4bf','#0f766e'],['كرسي استرخاء','chair','#99e5d8','#0d7a6a'],
+           ['طاولة قهوة','table','#d6b98a','#a97c50'],['أباجورة ذهبية','lamp','#f3d98b','#92700c']] },
+  { label:'نموذج متجر ملابس', name:'بوتيك الأناقة', sub:'فساتين وعبايات وإكسسوارات',
+    grad:'linear-gradient(135deg,#7c2d4e,#c2417a 55%,#e9a13b)', accent:'#c2417a', soft:'#fbe9f1',
+    heroTitle:'إطلالتك تبدأ من هنا', heroText:'تشكيلة جديدة بأذواق تناسب كل مناسبة',
+    heroArt:['dress','#e879a8','#9d2c5c'], cats:['الكل','فساتين','عبايات','شنط'],
+    prods:[['فستان سهرة','dress','#f0a6c4','#be185d'],['عباية مطرزة','abaya','#3f3f46','#c99b2f'],
+           ['شنطة جلد أنيقة','bag','#d97742','#92400e'],['حذاء رياضي مريح','shoes','#f472b6','#9d2c5c']] },
+];
+
+const ICONS = {
+  cart:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="20" r="1.6" fill="currentColor"/><circle cx="17" cy="20" r="1.6" fill="currentColor"/><path d="M3 3h2l2.6 12.4a1.6 1.6 0 0 0 1.6 1.3h7.9a1.6 1.6 0 0 0 1.6-1.3L20.5 7H6"/></svg>',
+  home:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>',
+  grid:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>',
+  heart:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20.5C6 16.5 3 13.3 3 9.6 3 6.9 5 5 7.5 5c1.8 0 3.5 1 4.5 2.5C13 6 14.7 5 16.5 5 19 5 21 6.9 21 9.6c0 3.7-3 6.9-9 10.9z"/></svg>',
+  user:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg>',
+  wa:'<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.94 6.45 17.5 2 12.04 2zm4.52 14.13c-.21.58-1.2 1.11-1.67 1.18-.43.06-.96.09-1.56-.1-.36-.11-.82-.26-1.41-.52-2.49-1.07-4.11-3.57-4.24-3.74-.12-.16-1.01-1.34-1.01-2.56 0-1.22.64-1.82.86-2.07.23-.25.49-.31.66-.31h.48c.15.01.36-.05.56.43.21.5.71 1.72.77 1.85.06.12.1.26.02.43-.09.16-.13.26-.25.41-.12.14-.26.32-.37.43-.12.13-.25.26-.11.51.15.25.64 1.06 1.38 1.72.95.84 1.75 1.1 2 1.23.25.12.4.1.54-.06.14-.17.61-.72.78-.97.16-.25.33-.21.56-.13.22.09 1.44.68 1.69.81.25.12.42.18.48.28.06.11.06.6-.15 1.18z"/></svg>',
+};
+
+function sceneHTML(s) {
+  const [ha, hc1, hc2] = s.heroArt;
+  return `<div class="store">
+    <div class="statusbar"><span>9:41</span><span>▰▰▰▱&nbsp; ▮</span></div>
+    <div class="store-head">
+      <div class="store-logo" style="background:${s.grad}">${ICONS.grid}</div>
+      <div><div class="store-name">${s.name}</div><div class="store-sub">${s.sub}</div></div>
+      <div class="cart-btn">${ICONS.cart}<span class="cart-dot"></span></div>
+    </div>
+    <div class="hero" style="background:${s.grad}">
+      <span class="hero-chip">نموذج توضيحي</span>
+      <h2>${s.heroTitle}</h2><p>${s.heroText}</p>
+      <span class="hero-cta">تسوّق الآن ←</span>
+      <div class="hero-art">${ART[ha](hc1, hc2)}</div>
+    </div>
+    <div class="grid">${s.prods.map(([n, art, c1, c2]) => `
+      <div class="prod">
+        <div class="prod-art" style="background:${s.soft}">${ART[art](c1, c2)}</div>
+        <div class="prod-name">${n}</div>
+        <div class="prod-row"><span class="prod-note">متاح للطلب</span>
+        <span class="add-btn" style="background:${s.accent}">اطلب</span></div>
+      </div>`).join('')}
+    </div>
+    <div class="wa-order">${ICONS.wa} اطلب عبر واتساب</div>
+    <div class="bottomnav">
+      <span class="on">${ICONS.home}الرئيسية</span><span>${ICONS.grid}الأقسام</span>
+      <span>${ICONS.cart}السلة</span><span>${ICONS.heart}المفضلة</span><span>${ICONS.user}حسابي</span>
+    </div>
+  </div>`;
+}
+
+const scenesEl = document.getElementById('scenes');
+const dotsEl = document.getElementById('scene-dots');
+const labelEl = document.getElementById('scene-label');
+SCENES.forEach((s, i) => {
+  const d = document.createElement('div');
+  d.className = 'scene' + (i === 0 ? ' on' : '');
+  d.innerHTML = sceneHTML(s);
+  scenesEl.appendChild(d);
+  dotsEl.appendChild(document.createElement('i'));
+});
+let sceneIdx = 0;
+function showScene(i) {
+  const els = scenesEl.children;
+  els[sceneIdx].classList.remove('on'); els[sceneIdx].classList.add('out');
+  const prev = sceneIdx;
+  setTimeout(() => els[prev].classList.remove('out'), 700);
+  sceneIdx = i % SCENES.length;
+  els[sceneIdx].classList.add('on');
+  [...dotsEl.children].forEach((d, j) => d.classList.toggle('on', j === sceneIdx));
+  labelEl.textContent = '🛍️ ' + SCENES[sceneIdx].label;
+}
+labelEl.textContent = '🛍️ ' + SCENES[0].label;
+dotsEl.children[0].classList.add('on');
+setInterval(() => showScene(sceneIdx + 1), 4600);
+
+/* ============ بطاقات المزايا ============ */
+const PERKS = [
+  { t:'نموذج بمنتجاتك', p:'تشوف متجرك قبل أي التزام', pos:'top:212px;inset-inline-start:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>' },
+  { t:'طلبات واتساب', p:'طلبات منظمة توصلك فورًا', pos:'top:212px;inset-inline-end:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22c5.46 0 9.9-4.45 9.9-9.91C21.94 6.45 17.5 2 12.04 2z"/></svg>' },
+  { t:'دفع إلكتروني', p:'على حسابك بعد موافقة المزود', pos:'top:398px;inset-inline-start:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/></svg>' },
+  { t:'تصميم يليق ببراندك', p:'هويتك وألوانك وشعارك', pos:'top:398px;inset-inline-end:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M12 3l2.5 5.6L20.5 9.4l-4.4 4.1 1.2 6L12 16.6l-5.3 2.9 1.2-6L3.5 9.4l6-.8z"/></svg>' },
+  { t:'لوحة تحكم سهلة', p:'منتجاتك وطلباتك بضغطة', pos:'top:584px;inset-inline-start:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>' },
+  { t:'شغال على الموبايل', p:'سريع وواضح لعملائك', pos:'top:584px;inset-inline-end:16px',
+    ic:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.6h2"/></svg>' },
+];
+const perksEl = document.getElementById('perks');
+PERKS.forEach(p => {
+  const d = document.createElement('div');
+  d.className = 'perk'; d.style.cssText = p.pos;
+  d.innerHTML = `<div class="ic">${p.ic}</div><h3>${p.t}</h3><p>${p.p}</p>`;
+  perksEl.appendChild(d);
+});
+let perkIdx = 0;
+function cyclePerk() {
+  [...perksEl.children].forEach((el, i) => el.classList.toggle('hot', i === perkIdx));
+  perkIdx = (perkIdx + 1) % PERKS.length;
+}
+cyclePerk();
+setInterval(cyclePerk, 2300);
+
+/* نجوم ذهبية */
+const stage = document.getElementById('stage');
+for (let i = 0; i < 26; i++) {
+  const s = document.createElement('span');
+  s.className = 'spark';
+  s.style.left = (Math.random() * 96 + 2) + '%';
+  s.style.top = (Math.random() * 78 + 2) + '%';
+  s.style.animationDelay = (Math.random() * 3.4) + 's';
+  stage.appendChild(s);
+}
+
+/* ============ ترجمة المذيع + آخر تعليق ============ */
+let subtitleTimer = null;
+function showSubtitle(text) {
+  const el = document.getElementById('host-subtitle');
+  if (!text) { el.classList.remove('show'); return; }
+  el.textContent = '🎙️ ' + text;
+  el.classList.add('show');
+  clearTimeout(subtitleTimer);
+  subtitleTimer = setTimeout(() => el.classList.remove('show'), Math.max(4500, text.length * 115));
+}
+function connectWS() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onmessage = ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'host' || msg.type === 'host-state') showSubtitle(msg.current?.text || '');
+    } catch { /* تجاهل */ }
+  };
+  ws.onclose = () => setTimeout(connectWS, 2000);
+  ws.onerror = () => ws.close();
+}
+connectWS();
+
+let lastCommentKey = '';
+async function pollComments() {
+  try {
+    const r = await fetch('/api/host/comments?limit=1');
+    const j = await r.json();
+    const c = j.comments?.[0];
+    if (c && c.text && c.text.length <= 70) {
+      const key = c.ts + c.text;
+      if (key !== lastCommentKey) {
+        lastCommentKey = key;
+        const el = document.getElementById('comment-chip');
+        el.innerHTML = '';
+        const b = document.createElement('b'); b.textContent = '💬 ' + (c.displayName || c.user) + ': ';
+        el.append(b, document.createTextNode(c.text));
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 9000);
+      }
+    }
+  } catch { /* السيرفر مشغول */ }
+}
+setInterval(pollComments, 2500);
+
+/* ============ تحجيم 9:16 لأي مقاس بث ============ */
+function fit() {
+  const s = Math.min(innerWidth / 540, innerHeight / 960);
+  document.getElementById('scale').style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize', fit);
+fit();
+</script>
+</body>
+</html>

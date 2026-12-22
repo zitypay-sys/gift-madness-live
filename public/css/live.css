@@ -131,7 +131,7 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 
 /* ---------- آخر الهدايا ---------- */
 #gifts {
-  position: absolute; bottom: 31%; left: 6%; right: 6%; padding: 0;
+  position: absolute; bottom: 40%; left: 6%; right: 6%; padding: 0;
   display: flex; justify-content: center; gap: .45em; flex-wrap: nowrap; overflow: hidden;
 }
 .gift-chip {
@@ -201,3 +201,23 @@ body.obs #lang-toggle, body.obs #fps { display: none; }
 #empty-sub { font-size: clamp(14px, 3.4vmin, 30px); font-weight: 800; color: #fff; margin-top: .3em; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
 @keyframes emptyPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 #top5-list li.waiting { color: #b9f6ff; font-weight: 700; }
+
+/* ---------- المذيع الترويجي: بانر + ترجمة ---------- */
+#host-banner {
+  font-size: clamp(11px, 2.35vmin, 21px); font-weight: 900; color: #fff; text-align: center;
+  position: absolute; top: calc(100% + 6px); left: 2%; width: 64%; line-height: 1.35;
+  background: linear-gradient(90deg, rgba(213,0,249,.82), rgba(255,64,129,.82), rgba(255,145,0,.82));
+  border: 2px solid rgba(255,255,255,.65); border-radius: 999px; padding: .3em 1em;
+  box-shadow: 0 6px 22px rgba(0,0,0,.5); max-width: 67%; border-radius: 18px;
+}
+#host-banner span { display: block; color: #fff59d; font-variant-numeric: tabular-nums; }
+#host-subtitle {
+  position: absolute; left: 4%; right: 4%; bottom: 30.5%;
+  text-align: center; font-size: clamp(14px, 3.2vmin, 29px); font-weight: 900; line-height: 1.35;
+  color: #fff; background: rgba(10,2,28,.78); border: 2px solid rgba(255,213,79,.75);
+  border-radius: 18px; padding: .4em .8em; box-shadow: 0 8px 26px rgba(0,0,0,.55);
+  opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#host-subtitle.show { opacity: 1; transform: translateY(0); }
+#host-subtitle::before { content: "🎤 "; }

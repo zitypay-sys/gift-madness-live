@@ -4,3 +4,7 @@ data/*.json
 data/*.jsonl
 data/*.jsonl.old
 screenshot*.png
+data/venv-tts/
+data/host-cache/
+data/host-comments.jsonl*
+data/stream/

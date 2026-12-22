@@ -8,7 +8,8 @@
 // الحالة لا تُعرض «متصل» إلا بعد نجاح connect() فعلي، وأول حدث حقيقي يُسجَّل كدليل.
 
 export class TikTokBridge {
-  constructor(engine, { onSnapshot } = {}) {
+  constructor(engine, { onSnapshot, onEvent } = {}) {
+    this.onEvent = onEvent;
     this.engine = engine;
     this.onSnapshot = onSnapshot;
     this.connection = null;
@@ -79,6 +80,7 @@ export class TikTokBridge {
     conn.on('chat', d => {
       eng.markRealEvent();
       eng.ingestComment({ id: idOf(d), user: userOf(d), displayName: nameOf(d), text: d?.comment || '' });
+      this.onEvent?.('comment', { user: userOf(d), displayName: nameOf(d), text: d?.comment || '' });
     });
     conn.on('gift', d => {
       eng.markRealEvent();
@@ -94,6 +96,7 @@ export class TikTokBridge {
         // giftType 1 = هدية streak قابلة للتكرار؛ repeatEnd يأتي من المكتبة إن توفر
         repeatEnd: d?.repeatEnd !== undefined ? !!d.repeatEnd : undefined,
       });
+      if (d?.repeatEnd !== false) this.onEvent?.('gift', { user: userOf(d), displayName: nameOf(d), giftName: ext?.name || d?.giftName || 'Gift' });
     });
     conn.on('like', d => {
       eng.markRealEvent();
@@ -102,10 +105,12 @@ export class TikTokBridge {
     conn.on('follow', d => {
       eng.markRealEvent();
       eng.ingestFollow({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+      this.onEvent?.('follow', { user: userOf(d), displayName: nameOf(d) });
     });
     conn.on('share', d => {
       eng.markRealEvent();
       eng.ingestShare({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
+      this.onEvent?.('share', { user: userOf(d), displayName: nameOf(d) });
     });
     // بعض إصدارات المكتبة تجمع follow/share في حدث social
     conn.on('social', d => {
@@ -115,7 +120,7 @@ export class TikTokBridge {
       else if (action.includes('share')) eng.ingestShare({ id: idOf(d), user: userOf(d), displayName: nameOf(d) });
       else eng.log('social', userOf(d), 'حدث اجتماعي من TikTok');
     });
-    conn.on('member', d => { eng.markRealEvent(); eng.log('join', userOf(d), 'انضم إلى البث'); });
+    conn.on('member', d => { eng.markRealEvent(); eng.log('join', userOf(d), 'انضم إلى البث'); this.onEvent?.('join', { user: userOf(d), displayName: nameOf(d) }); });
     conn.on('streamEnd', () => {
       eng.setTikTokStatus('disconnected', { error: 'انتهى البث' });
       this.wantConnected = false;
