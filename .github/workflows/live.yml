@@ -15,6 +15,7 @@ jobs:
       - name: تثبيت الحزم
         run: |
           npm install --no-audit --no-fund
+          pip install --quiet edge-tts gTTS
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ffmpeg -version | head -1
           which google-chrome-stable google-chrome chromium chromium-browser || true
@@ -25,6 +26,7 @@ jobs:
           TIKTOK_USERNAME: fareselkersh
           STREAM_W: '720'
           STREAM_H: '1280'
+          HOST_PROMO: '1'
         run: |
           export CHROME_PATH="$(which google-chrome-stable || which google-chrome || which chromium || which chromium-browser)"
           echo "chrome: $CHROME_PATH"
